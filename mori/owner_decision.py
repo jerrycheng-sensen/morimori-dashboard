@@ -37,7 +37,7 @@ def solve_answers(fit,days,target=201,identifier='all'):
         return result
     # Average CPA stationary point only exists for a sigmoid (s > 1).
     sweet=point(k*(s-1)**(1/s)) if s>1 else None
-    sweet_reason=None if sweet else '擬合曲線沒有正值內部最低點；不能把資料左邊界或零預算冒充甜蜜點。'
+    sweet_reason=None if sweet else '目前推估中，預算越小平均 CPA 越低，沒有出現明確的最低點；不能拿最低投放額冒充甜蜜點。'
     # On the declining marginal-response branch, solve dBookings/dCash = 1 / target.
     inflection=k*((s-1)/(s+1))**(1/s) if s>1 else k*1e-12
     left=max(inflection,k*1e-12);initial=point(left)

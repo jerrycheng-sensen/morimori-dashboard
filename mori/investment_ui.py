@@ -200,13 +200,13 @@ def render_investment_decision(settings,snapshot,selected,persist):
         return Decimal(int(amount//unit)*unit if upper else round(amount/unit)*unit)
     cap_note=('預估邊際 CPA 觸及 $'+cfg['reference_cpa']+'；再加碼會跨過此管理門檻。') if cap else answer.get('ceiling_reason',answer.get('reason','資料尚未足以計算門檻交點。'))
     sweet_note=('預估最低平均 CPA：'+money_text(sweet['average_cpa'],platform='google')+'；這是取得訂位最省成本的投入。') if sweet else answer.get('sweet_reason',answer.get('reason','尚未找到平均 CPA 的內部最低點。'))
-    left.markdown(insight_card('一檔最高可投入預算',shown(cap,True),cap_note,focus=True,empty='尚未算出上限',tag='模型外推' if cap and cap['extrapolated'] else '模型推估',platform='meta'),unsafe_allow_html=True)
-    right.markdown(insight_card('CPA 最低時的檔期預算',shown(sweet),sweet_note,empty='尚未找到甜蜜點',tag='模型外推' if sweet and sweet['extrapolated'] else '模型推估',platform='meta'),unsafe_allow_html=True)
+    left.markdown(insight_card('一檔最高可投入預算',shown(cap,True),cap_note,focus=True,empty='尚未算出上限',tag='超出實投範圍' if cap and cap['extrapolated'] else '模型推估',platform='meta'),unsafe_allow_html=True)
+    right.markdown(insight_card('CPA 最低時的檔期預算',shown(sweet),sweet_note,empty='尚未找到甜蜜點',tag='超出實投範圍' if sweet and sweet['extrapolated'] else '模型推估',platform='meta'),unsafe_allow_html=True)
     st.caption('金額以千元呈現，上限向下取整。最高投入採「再加碼的邊際 CPA 觸及 $'+cfg['reference_cpa']+'」；不是把整檔累積利潤花光才停止。')
     if cap and sweet:
         st.success('預算決策：想用最低成本取得訂位，看右邊；願意承擔成本上升來爭取更多訂位，再評估往左邊的上限增加。')
     elif not sweet and answer.get('status')=='estimated':
-        st.info('目前曲線未找到一個有限、正值的 CPA 最低點。我不會拿歷史最低投放額或零預算冒充甜蜜點；左邊若有金額，也不代表右邊已經算出。')
+        st.info('目前資料尚未算出明確的 CPA 甜蜜點，不能拿歷史最低投放金額代替。即使左邊算出上限，也不代表右邊已經有答案。')
     if cap and cap['extrapolated']:
         st.warning('上限是超出歷史投放強度的模型外推，尚未實投驗證。需分段加碼確認，不代表可以一次投到該金額且保證不虧。')
     elif sweet and sweet['extrapolated']:
