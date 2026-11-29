@@ -511,7 +511,9 @@ def test_optional_meta_metric_fallback_preserves_core_and_auth_errors_do_not_ret
     monkeypatch.setattr(provider,'_fetch',fetch)
     monkeypatch.setattr(provider,'_get',lambda *args:{'data':[]})
     result=provider.fetch_overview(account(),'2026-11-08','2026-11-08')
-    assert attempts==[True,False] and result['rows']==[{**base['rows'][0],'attribution_detail':True}] and result['overview_warnings']
+    assert attempts==[True,False] and result['overview_warnings']
+    assert result['rows'][0]['spend']==50 and result['rows'][0]['conversions']==2
+    assert result['rows'][0]['attribution_detail'] is True
     attempts.clear()
     def auth(*args,**kwargs):
         attempts.append(True)

@@ -57,6 +57,35 @@ def booking_settings(settings,persist,projects):
         if records:
             st.markdown('**'+project['name']+'**')
             st.dataframe(pd.DataFrame(records),hide_index=True,width='stretch')
+        for audit in project.get('event_audits',[]):
+            if audit['platform']!='google':continue
+            pid=audit['plan_id']
+            plan=next((p for p in settings.get('projects',[]) if p['id']==pid),None)
+            if not plan:continue
+            existing=settings.get('festival_model',{}).get('booking_timelines',{}).get(pid,[])
+            initial=[{'開始日期':r['since'],'結束日期':r['until'],'訂位事件 ID':r['google_action_ids'][0],'核對依據':r['reason']} for r in existing]
+            if not initial:
+                selected=audit.get('selected',[])
+                initial=[{'開始日期':plan['start'],'結束日期':plan['end'],'訂位事件 ID':selected[0] if len(selected)==1 else '', '核對依據':''}]
+            with st.form('booking_timeline_'+pid):
+                st.markdown('**'+project['name']+'｜'+plan['name']+'**')
+                st.caption('每段只選一個真實訂位事件；若中途更換事件，新增日期段，完整涵蓋廣告期間且不可重疊。')
+                edited=st.data_editor(pd.DataFrame(initial),num_rows='dynamic',hide_index=True,width='stretch',key='booking_rows_'+pid)
+                confirmed=st.checkbox('已與後台核對上述日期與訂位事件',key='booking_confirm_'+pid)
+                if st.form_submit_button('儲存歷史訂位事件',disabled=not confirmed):
+                    updated=copy.deepcopy(settings)
+                    segments=[{'since':str(r['開始日期']).strip(),'until':str(r['結束日期']).strip(),
+                               'google_action_ids':[str(r['訂位事件 ID']).strip()],'reason':str(r['核對依據']).strip()}
+                              for r in edited.to_dict('records')]
+                    updated.setdefault('festival_model',{}).setdefault('booking_timelines',{})[pid]=segments
+                    try:
+                        from mori.festival_integrity import validate_timelines,model_segments
+                        from datetime import date
+                        validate_timelines(updated)
+                        account=next(a for a in updated['accounts'] if a['key']==plan['account_key'])
+                        model_segments(updated,plan,account,date.fromisoformat(plan['start']),date.fromisoformat(plan['end']))
+                    except AppError as exc:st.error(str(exc))
+                    else:persist(updated,notice='歷史事件已儲存；請更新模型與數據總覽。',keep_budget_view=True)
 
 
 def response_chart(fit, selected, reference, result):
@@ -140,6 +169,8 @@ def render_festival_model(settings,store,factory,persist):
             if selected!='all' and selected not in {p['id'] for p in full_projects}: selected='all'
         except AppError as exc: st.error(str(exc));return
         for warning in snapshot.get('source_warnings',[]): st.warning(warning)
+        with st.expander('Google 歷史訂位事件核對與分段設定',expanded=False):
+            booking_settings(settings,persist,full_projects)
         from mori.investment_ui import render_investment_decision
         render_investment_decision(settings,snapshot,selected,persist)
         if not projects:
@@ -166,9 +197,7 @@ def render_festival_model(settings,store,factory,persist):
             metrics[1].metric('Meta 購買次數（訂位）',f'{actual_bookings:,.2f}'.rstrip('0').rstrip('.') if actual_bookings is not None else '事件待核對')
             metrics[2].markdown(insight_card('Meta 實際平均 CPA',actual_spend/actual_bookings if actual_bookings else None,'只使用 Meta 購買事件；與下方配置情境預估分開。',tag='歷史實績',empty='歷史事件待核對',platform='meta'),unsafe_allow_html=True)
             if not valid_bookings: st.error('Meta 訂位口徑尚未核對，暫停 CPA 與預算建議；花費仍可查看。')
-            with st.expander('Google 歷史事件核對（不影響目前 Meta 模型）'):
-                st.caption('僅保留 Google 花費與事件診斷；目前不要求填切換日，也不變更 GTM 或帳號訂位設定。')
-                booking_settings(settings,persist,full_projects)
+            st.caption('Google 歷史事件請在上方「Google 歷史訂位事件核對與分段設定」核對；未核對會阻擋雙平台預算答案。')
             candidate=result.get('candidate');basis=candidate.get('basis') if candidate else None
             label={'model_interior':'模型估計','model_boundary':'邊界暫估','historical_observation':'歷史觀察','pooled_observation':'歷史中位參考'}.get(basis,'資料累積中')
             left,right,third=st.columns([1.25,1.15,1])

@@ -3,8 +3,6 @@ from datetime import date
 from decimal import Decimal
 import re
 
-import pandas as pd
-
 from mori.project_matching import conditions, verified_match
 
 
@@ -98,6 +96,8 @@ def project_slice(frame, plans, period, settings=None):
                             return frame.iloc[:0], '同一廣告被指定不同訂位事件，請釐清歸案。'
                         overrides[index] = count
     result = frame.loc[sorted(selected)].copy()
+    if overrides:
+        result['conversions'] = result['conversions'].astype(float)
     for index, count in overrides.items():
         result.at[index, 'conversions'] = float(count)
         result.at[index, 'conversion_raw'] = str(count)
@@ -115,16 +115,19 @@ def divide(a, b):
 
 
 def metrics(frame, cash=False, cfg=None):
+    import pandas as pd
     from mori.investment_model import config, factor
     cfg = config(cfg)
     cost = sum((Decimal(str(r.get('spend_raw') if pd.notna(r.get('spend_raw')) else r['spend'])) *
                 (factor(r['platform'], cfg) if cash else 1) for r in frame.to_dict('records')), Decimal(0))
     bookings, clicks, impressions = (known_sum(frame, k) for k in ('conversions', 'clicks', 'impressions'))
     landing, engagement = known_sum(frame, 'landing_views'), known_sum(frame, 'engagements')
+    outbound = known_sum(frame, 'outbound_clicks')
     return {'spend': cost, 'bookings': bookings, 'cpa': divide(cost, bookings),
             'clicks': clicks, 'impressions': impressions, 'landing': landing, 'engagement': engagement,
             'cpc': divide(cost, clicks), 'cpm': divide(cost * 1000, impressions),
             'ctr': divide(clicks, impressions), 'landing_cost': divide(cost, landing),
+            'outbound_clicks': outbound, 'outbound_ctr': divide(outbound, impressions),
             'landing_rate': divide(landing, clicks), 'cpe': divide(cost, engagement),
             'booking_click_rate': divide(bookings, clicks)}
 

@@ -173,7 +173,7 @@ def test_google_model_incomplete_sources_fail_closed(issue):
 def test_meta_model_current_names_whole_period_cost_and_missing_name():
     provider=MetaProvider({'META_ACCESS_TOKEN':'fake'})
     provider._fetch=lambda *args,**kwargs:{'rows':[]}
-    provider.fetch=lambda *_:{'rows':[{'ad_id':'1','ad_name':'舊名稱','spend':34,'conversions':1},{'ad_id':'2','spend':10,'conversions':0}]}
+    provider.fetch=lambda *_:{'rows':[{'ad_id':'1','date':'2026-04-01','ad_name':'舊名稱','spend':34,'conversions':1},{'ad_id':'2','date':'2026-04-01','spend':10,'conversions':0}]}
     provider.fetch_budget=lambda *_:{'rows':[{'ad_id':'1','ad_name':'新名稱','names_verified':True,'spend_raw':'33','spend':33}]}
     account={'platform':'meta','meta_action_type':'purchase'}
     result=provider.fetch_model(account,date(2026,4,1),date(2026,5,1))

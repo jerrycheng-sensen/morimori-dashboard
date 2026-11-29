@@ -414,15 +414,16 @@ def test_overview_redesign_comparison_and_local_filters_reuse_loaded_snapshot(mo
     view = app.session_state['report_view']
     assert view['comparison'] and len(view['previous_reports']) == 2
     assert view['loaded_keys'] == ['demo_meta','demo_google']
-    assert any('平台回報訂位' in m.value and 'overview-kpi' in m.value for m in app.markdown)
+    assert any('Meta 訂位' in m.value and 'mori-overview-card' in m.value for m in app.markdown)
+    assert any('Google Ads 訂位' in m.value and 'mori-overview-card' in m.value for m in app.markdown)
     app.radio(key='overview_platform').set_value('meta').run()
     assert not app.exception
     assert app.session_state['report_view'] == view
-    app.radio(key='overview_trend').set_value('cpa').run()
+    app.radio(key='overview_trend_metric').set_value('cpa').run()
     assert not app.exception and app.session_state['report_view'] == view
     app.selectbox(key='overview_period_preset').set_value('昨天').run()
     assert not app.exception and app.session_state['report_view'] == view
-    assert any('查詢條件已變更' in x.value for x in app.info)
+    assert any('查詢條件已變更' in x.value for x in app.warning)
 
 
 def test_overview_group_drilldown_opens_matching_budget_project(monkeypatch):
@@ -441,9 +442,9 @@ def test_overview_group_drilldown_opens_matching_budget_project(monkeypatch):
     app.session_state['demo_settings'] = settings
     app.run()
     app.button(key='overview_read').click().run()
-    app.selectbox(key='overview_project').set_value('fixture').run()
+    app.selectbox(key='overview_local_project').set_value('fixture').run()
     assert not app.exception
-    assert any('$18,900' in m.value and 'overview-kpi' in m.value for m in app.markdown)
+    assert any('$18,900' in m.value and 'mori-overview-card' in m.value for m in app.markdown)
     app.button(key='overview_open_budget').click().run()
     assert not app.exception
     assert app.sidebar.radio[0].value == '專案預算'

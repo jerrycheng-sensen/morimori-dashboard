@@ -49,7 +49,7 @@ def money_note(target, text):
     target.markdown('<p class="mori-money-note">' + soften_decimals(text) + '</p>', unsafe_allow_html=True)
 
 
-def money_table(target, df, platforms, money_columns):
+def money_table(target, df, platforms, money_columns, unit_columns=()):
     """Readable financial table; underlying numeric dataframe remains exportable."""
     df = df.drop(columns=[c for c in ('currency', '幣別') if c in df and set(df[c].dropna().astype(str)) <= {'TWD'}])
     headers = ''.join('<th scope="col">' + escape(str(c)) + '</th>' for c in df.columns)
@@ -61,7 +61,7 @@ def money_table(target, df, platforms, money_columns):
                 value_html = '—'
             elif column in money_columns and str(value) != '':
                 try:
-                    value_html = money_html(value, platforms[index])
+                    value_html = money_html(value, 'google' if column in unit_columns else platforms[index])
                 except (InvalidOperation, ValueError, TypeError):
                     value_html = soften_decimals(value)
             else:

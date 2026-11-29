@@ -254,7 +254,7 @@ class MetaProvider:
                   "time_range": json.dumps({"since": start, "until": end}), "time_increment": "all_days" if budget else 1,
                   "use_unified_attribution_setting": "true", "action_report_time": "impression", "limit": 500}
         if overview:
-            params['fields'] += ',objective,inline_post_engagement,video_thruplay_watched_actions'
+            params['fields'] += ',objective,inline_post_engagement,video_thruplay_watched_actions,outbound_clicks'
         if budget:
             params['fields'] = 'date_start,date_stop,campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend'
         rows, seen_cursors = [], set()
@@ -295,6 +295,7 @@ class MetaProvider:
                     rows[-1].update(campaign_objective=item.get('objective', ''),
                                     engagements=number(item['inline_post_engagement']) if item.get('inline_post_engagement') is not None else None,
                                     landing_views=actions.get('landing_page_view', 0.) if 'actions' in item else None,
+                                    outbound_clicks=sum(number(v.get('value')) for v in item['outbound_clicks']) if 'outbound_clicks' in item else None,
                                     video_thruplays=sum(number(v.get('value')) for v in item['video_thruplay_watched_actions']) if 'video_thruplay_watched_actions' in item else None)
                 if budget:
                     rows[-1].update(spend_raw=str(item['spend']), date_stop=end,

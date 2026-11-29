@@ -56,3 +56,9 @@ GA4/GTM 與 inline 現有核對基礎可以沿用，沒有訂位編號不妨礙�
 - Google Ads, Conversion Lift and controlled incremental measurement： https://support.google.com/google-ads/answer/12003020?hl=en
 
 這些來源支持分析原則；本程式是自建的觀察模型，不代表採用了 Meridian 或取得 Google 的因果驗證。
+# 2026.11.29.64 口徑修正
+
+以下舊版紀錄若提到「雙平台成本、僅 Meta 訂位」，已由本版取代。首頁兩個預算答案現在必須通過雙平台歷史事件核對，採各平台每日花費與歸因訂位合計；缺少 Google 訂位核對時停止答案。平台合計仍可能重複歸因，不是實際去重訂位或公司淨利。
+
+預測走期改為可設定的廣告開始／結束日期；選歷史檔期預設該檔實際設定期間，不固定60或61天。數據總覽、專案預算、模型共用既有認列條件；總覽細節見 OVERVIEW_UPDATE.md。
+

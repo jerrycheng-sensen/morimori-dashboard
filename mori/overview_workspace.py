@@ -25,6 +25,10 @@ def rate(value):
     return '未取得' if value is None else f'{value * 100:.2f}%'
 
 
+def unit_cost(value):
+    return money_text(value, 'google')
+
+
 def card(column, title, value, note, money=False, platform='combined', focus=False):
     shown = money_html(value, platform) if money else html.escape(number(value))
     column.markdown('<article class="mori-overview-card' + (' focus' if focus else '') + '"><div class="mori-overview-label">' + html.escape(title) +
@@ -90,24 +94,25 @@ def type_panel(frame, platform, reports, period, cash, cfg):
                 if kind == '曝光':
                     reach = reach_for(scope, reports, period)
                     st.metric('觸及人數', number(reach))
-                    st.write('曝光 ' + number(m['impressions']) + ' · CPM ' + money_text(m['cpm'], platform))
+                    st.write('曝光 ' + number(m['impressions']) + ' · CPM ' + unit_cost(m['cpm']))
                     st.caption('頻率 ' + number(divide(m['impressions'], Decimal(str(reach)) if reach is not None else None)))
                     if reach is None:
                         st.caption('觸及須同範圍整段查詢；未取得時不加總每日或各活動人數。')
                 elif kind == '流量':
                     st.metric('到達頁面瀏覽', number(m['landing']))
-                    st.write('每次到達 ' + money_text(m['landing_cost'], platform) + ' · 到達率 ' + rate(m['landing_rate']))
-                    st.caption('連結點擊 ' + number(m['clicks']) + ' · 連結 CPC ' + money_text(m['cpc'], platform))
+                    st.write('每次到達 ' + unit_cost(m['landing_cost']) + ' · 到達率 ' + rate(m['landing_rate']))
+                    st.caption('連結點擊 ' + number(m['clicks']) + ' · 連結 CPC ' + unit_cost(m['cpc']))
+                    st.caption('連外點擊 ' + number(m['outbound_clicks']) + ' · 連外 CTR ' + rate(m['outbound_ctr']))
                 elif kind == '互動':
                     st.metric('貼文互動', number(m['engagement']))
-                    st.write('每次貼文互動 ' + money_text(m['cpe'], platform))
+                    st.write('每次貼文互動 ' + unit_cost(m['cpe']))
                     st.caption('影片 ThruPlay ' + number(known_sum(scope, 'video_thruplays')) + '；影片與貼文互動分開，不相加。')
                 else:
                     st.metric('平台回報訂位', number(m['bookings']))
-                    st.write('訂位 CPA ' + money_text(m['cpa'], platform))
-                    st.caption('點擊 ' + number(m['clicks']) + ' · CPC ' + money_text(m['cpc'], platform))
+                    st.write('訂位 CPA ' + unit_cost(m['cpa']))
+                    st.caption('點擊 ' + number(m['clicks']) + ' · CPC ' + unit_cost(m['cpc']))
                 if kind in ('曝光', '流量', '互動'):
-                    st.caption('補充：訂位 ' + number(m['bookings']) + ' · CPA ' + money_text(m['cpa'], platform))
+                    st.caption('補充：訂位 ' + number(m['bookings']) + ' · CPA ' + unit_cost(m['cpa']))
     chosen = st.radio(PLATFORMS[platform] + ' 深入查看', ['全部', *types], horizontal=True, key='overview_type_' + platform)
     detail = part if chosen == '全部' else part[part['_type'] == chosen]
     with st.expander(PLATFORMS[platform] + ' 配置、策略分組與活動明細', expanded=chosen != '全部'):
@@ -120,7 +125,7 @@ def type_panel(frame, platform, reports, period, cash, cfg):
                          '訂位': number(m['bookings']), 'CPA': m['cpa'], '曝光': number(m['impressions']),
                          '點擊': number(m['clicks']), 'CTR': rate(m['ctr'])})
         if rows:
-            money_table(st, pd.DataFrame(rows), [platform] * len(rows), {'花費', 'CPA'})
+            money_table(st, pd.DataFrame(rows), [platform] * len(rows), {'花費', 'CPA'}, unit_columns={'CPA'})
         if platform == 'meta':
             st.caption('策略按活動／群組名稱標示；新客投放不等於已證明是首次用餐的顧客。指定配置為曝光20%、流量5%、互動5%、新客轉換25%、再行銷轉換45%，上表為實際配置。')
             st.caption('四類以平台活動目標辨識；缺少目標時只採用明確的活動名稱前綴，其餘保留待分類。')
@@ -153,7 +158,7 @@ def render_detail(frame, cash, cfg, platform='combined'):
                      '曝光': number(m['impressions']), '點擊': number(m['clicks']), 'CPC': m['cpc']})
         platforms.append(row.platform)
     if rows:
-        money_table(st, pd.DataFrame(rows), platforms, {'花費', 'CPA', 'CPC'})
+        money_table(st, pd.DataFrame(rows), platforms, {'花費', 'CPA', 'CPC'}, unit_columns={'CPA','CPC'})
 
 
 def project_table(frame, groups, view, loaded, settings, cash, cfg):
@@ -175,7 +180,7 @@ def project_table(frame, groups, view, loaded, settings, cash, cfg):
         rows.append(row)
         platforms.append('combined')
     if rows:
-        money_table(st, pd.DataFrame(rows), platforms, {'花費', 'Meta CPA', 'Google Ads CPA'})
+        money_table(st, pd.DataFrame(rows), platforms, {'花費', 'Meta CPA', 'Google Ads CPA'}, unit_columns={'Meta CPA','Google Ads CPA'})
     options = ['all', *groups]
     chosen = st.selectbox('深入查看專案', options, format_func=lambda k: '全部帳號' if k == 'all' else groups[k]['name'], key='overview_project_focus')
     if chosen != 'all':
@@ -246,13 +251,19 @@ def render_workspace(view, keys, period, settings, names, account_by_key):
             sub = values[values.platform == p]
             data = metrics(sub, cash, cfg)
             missing = bool({k for k in relevant if account_by_key[k]['platform'] == p} - loaded) or sub.empty
-            card(col, PLATFORMS[p] + ' 訂位', None if missing else data['bookings'], 'CPA ' + money_text(None if missing else data['cpa'], p), platform=p)
+            card(col, PLATFORMS[p] + ' 訂位', None if missing else data['bookings'], 'CPA ' + unit_cost(None if missing else data['cpa']), platform=p)
         if group and len(set(shown.currency)) == 1:
             plans = [p for p in group['plans'] if p['account_key'] in relevant]
             budget = adjusted_budget(plans, settings, str(datetime.now(TAIPEI).date()))
             raw = metrics(values)['spend']
             card(columns[3], '查詢花費占預算 %', None if incomplete else divide(raw * 100, budget),
                  '後台花費 ' + money_text(raw) + '／調整後預算 ' + money_text(budget))
+            full_start=min(p['start'] for p in plans)
+            full_end=max(p['end'] for p in plans)
+            if view['period'][0] <= full_start and view['period'][1] >= full_end and not incomplete:
+                st.caption('整檔預算差額：' + money_text(budget - raw) + ' · 剩餘廣告天數：' + str(max(0, (datetime.fromisoformat(full_end).date()-datetime.now(TAIPEI).date()).days)))
+            else:
+                st.caption('目前僅查詢部分走期；查詢花費占比不代表整檔累計執行率。選「專案完整走期」可核對結案總額。')
         else:
             card(columns[3], '讀取完成的帳號', len(relevant & loaded), '目前選取 ' + str(len(relevant)) + ' 個帳號；預算請選單一專案')
     st.caption('Meta 與 Google 訂位各依設定事件歸因，可能重複認列，不直接相加為實際訂位或營收。含費用模式沿用模型費率；預算進度固定以後台花費核對專案預算。')
@@ -315,7 +326,8 @@ def render_workspace(view, keys, period, settings, names, account_by_key):
         for (p, day), part in values.groupby(['platform', 'date']):
             value = metrics(part, cash, cfg)[indicator]
             chart_rows.append({'date': day, 'value': float(value) if value is not None else None, '平台': PLATFORMS[p]})
-        spec = chart_spec(indicator, '#17421E', indicator != 'bookings')
+        spec = chart_spec({'spend':'廣告花費','bookings':'平台回報訂位','cpa':'CPA'}[indicator], '#17421E', indicator != 'bookings')
+        spec['encoding']['y']['stack'] = None
         spec['encoding']['color'] = {'field': '平台', 'scale': {'domain': ['Meta', 'Google Ads'], 'range': ['#17421E', '#ad8c55']}, 'legend': {'title': None, 'orient': 'top'}}
         for layer in spec['layer']:
             layer['mark'].pop('color', None)
