@@ -149,6 +149,9 @@ def metric_table(rows, key=None):
     data = pd.DataFrame(rows)
     config = {}
     ratios = {'CTR', '連外 CTR'}
+    counts = {'曝光', '曝光次數', '點擊', '點擊次數', '連結點擊次數', '觸及人數',
+              '連外點擊', '連外點擊次數', '全部點擊次數', '連結頁面瀏覽次數', '購買次數'}
+    meta_only = '平台' in data and set(data['平台']) == {'Meta'}
     for field in data:
         if field in ratios:
             data[field] = data[field].map(lambda v: float(v) * 100 if pd.notna(v) else None)
@@ -156,9 +159,11 @@ def metric_table(rows, key=None):
         elif any(isinstance(v, Decimal) for v in data[field]):
             data[field] = data[field].map(lambda v: float(v) if pd.notna(v) else None)
             is_money = any(s in field for s in ('花費', '成本', 'CPA', 'CPC', 'CPM', '預算')) and '比例' not in field
-            config[field] = st.column_config.NumberColumn(field, format='$%.2f' if is_money else '%.2f')
+            money_format = '$%.0f' if meta_only and '花費' in field else '$%.2f'
+            config[field] = st.column_config.NumberColumn(field,
+                format=money_format if is_money else '%.0f' if field in counts or (meta_only and field in ('訂位', '訂位次數')) else '%.2f')
     st.dataframe(data, hide_index=True, width='stretch', column_config=config, key=key,
-                 height=min(560, 42 + 36 * len(data)))
+                 height=min(560, 72 + 36 * len(data)))
 
 
 def render_detail(frame, cash, cfg, platform='combined', reports=(), period=()):
