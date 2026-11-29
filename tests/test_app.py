@@ -419,7 +419,7 @@ def test_overview_redesign_comparison_and_local_filters_reuse_loaded_snapshot(mo
     app.radio(key='overview_platform').set_value('meta').run()
     assert not app.exception
     assert app.session_state['report_view'] == view
-    app.radio(key='overview_trend_metric').set_value('cpa').run()
+    app.selectbox(key='overview_trend_metric').set_value('cpa').run()
     assert not app.exception and app.session_state['report_view'] == view
     app.selectbox(key='overview_period_preset').set_value('昨天').run()
     assert not app.exception and app.session_state['report_view'] == view

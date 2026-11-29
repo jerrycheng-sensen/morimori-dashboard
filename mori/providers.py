@@ -159,13 +159,43 @@ class MetaProvider:
         if report['rows']:
             from mori.meta_names import refresh_names
             refresh_names(self._get, account, report['rows'])
+        report['budget_metrics'] = []
+        checked = datetime.now(TAIPEI).isoformat(timespec='seconds')
+        for scope, field in (('campaign', 'campaign_id'), ('adset', 'adset_id')):
+            identifiers = sorted({str(r[field]) for r in report['rows'] if r.get(field)})
+            for offset in range(0, len(identifiers), 50):
+                try:
+                    fields = 'id,account_id,name,status,daily_budget,lifetime_budget'
+                    if scope == 'adset':
+                        fields += ',optimization_goal'
+                    objects = self._get('', {'ids': ','.join(identifiers[offset:offset+50]), 'fields': fields})
+                    for identifier in identifiers[offset:offset+50]:
+                        obj = objects.get(identifier, {})
+                        if (str(obj.get('id')) != identifier or obj.get('error')
+                                or str(obj.get('account_id')) != str(account['account_id']).removeprefix('act_')):
+                            continue
+                        if scope == 'adset':
+                            for row in report['rows']:
+                                if str(row.get(field)) == identifier:
+                                    row['optimization_goal'] = obj.get('optimization_goal', '')
+                        daily, lifetime = obj.get('daily_budget'), obj.get('lifetime_budget')
+                        amount = daily if daily is not None and Decimal(str(daily)) > 0 else lifetime
+                        if amount is None or Decimal(str(amount)) <= 0:
+                            continue
+                        report['budget_metrics'].append({'scope': scope, 'id': identifier, 'name': obj.get('name', ''),
+                            'amount': str(Decimal(str(amount)) / 100), 'period': '每日' if amount == daily else '總額',
+                            'status': obj.get('status'), 'read_at': checked})
+                except (AppError, InvalidOperation, TypeError, ValueError):
+                    warnings.append('部分 Meta 目前預算／最佳化目標未取得；歷史花費仍可查看。')
         report['attribution_detail'] = True
         for row in report['rows']:
             row['attribution_detail'] = True
         report['reach_metrics'] = []
-        for level in ('account', 'campaign'):
+        for level in ('account', 'campaign', 'adset', 'ad'):
             try:
-                params = {'level': level, 'fields': 'reach' + (',campaign_id' if level == 'campaign' else ''),
+                fields = {'account': 'reach', 'campaign': 'reach,campaign_id',
+                          'adset': 'reach,campaign_id,adset_id', 'ad': 'reach,campaign_id,adset_id,ad_id'}[level]
+                params = {'level': level, 'fields': fields,
                           'time_increment': 'all_days', 'time_range': json.dumps({'since': str(start), 'until': str(end)}), 'limit': 500}
                 collected, cursors = [], set()
                 while True:
@@ -174,6 +204,7 @@ class MetaProvider:
                         raise AppError('觸及資料格式不完整。')
                     for item in data['data']:
                         collected.append({'scope':level,'campaign_id':str(item.get('campaign_id','')),
+                                          'adset_id': str(item.get('adset_id', '')), 'ad_id': str(item.get('ad_id', '')),
                                           'reach':number(item['reach']) if item.get('reach') is not None else None,
                                           'since':str(start),'until':str(end)})
                     if not data.get('paging', {}).get('next'):
@@ -254,7 +285,7 @@ class MetaProvider:
                   "time_range": json.dumps({"since": start, "until": end}), "time_increment": "all_days" if budget else 1,
                   "use_unified_attribution_setting": "true", "action_report_time": "impression", "limit": 500}
         if overview:
-            params['fields'] += ',objective,inline_post_engagement,video_thruplay_watched_actions,outbound_clicks'
+            params['fields'] += ',objective,inline_post_engagement,video_thruplay_watched_actions,outbound_clicks,clicks'
         if budget:
             params['fields'] = 'date_start,date_stop,campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend'
         rows, seen_cursors = [], set()
@@ -293,6 +324,7 @@ class MetaProvider:
                     rows[-1]['conversion_raw'] = next((x.get('value') for x in item.get('actions', []) if x.get('action_type') == action), '0') if action else None
                 if overview:
                     rows[-1].update(campaign_objective=item.get('objective', ''),
+                                    all_clicks=number(item['clicks']) if item.get('clicks') is not None else None,
                                     engagements=number(item['inline_post_engagement']) if item.get('inline_post_engagement') is not None else None,
                                     landing_views=actions.get('landing_page_view', 0.) if 'actions' in item else None,
                                     outbound_clicks=sum(number(v.get('value')) for v in item['outbound_clicks']) if 'outbound_clicks' in item else None,
@@ -524,6 +556,46 @@ class GoogleProvider:
                                         **r.get('metrics', {})} for r in share_rows]
         except AppError:
             report['overview_warnings'].append('搜尋曝光占比未取得；訂位與花費仍可查看。')
+        # PMax supports its search share/rank view separately from Search;
+        # never request or manufacture a PMax lost-budget share.
+        try:
+            rows = self.query(account, "SELECT campaign.id, segments.date, metrics.search_impression_share, metrics.search_rank_lost_impression_share FROM campaign WHERE "
+                              + f"segments.date BETWEEN '{start}' AND '{end}' AND campaign.advertising_channel_type = 'PERFORMANCE_MAX'")
+            report.setdefault('search_metrics', []).extend({'campaign_id': str(r['campaign']['id']),
+                'date': r['segments']['date'], **r.get('metrics', {})} for r in rows)
+        except AppError:
+            report['overview_warnings'].append('PMAX 搜尋曝光／排名占比未取得；訂位與花費仍可查看。')
+        report['share_period_metrics'] = []
+        for channel in ('SEARCH', 'PERFORMANCE_MAX'):
+            try:
+                fields = 'campaign.id, metrics.search_impression_share, metrics.search_rank_lost_impression_share'
+                if channel == 'SEARCH':
+                    fields += ', metrics.search_budget_lost_impression_share'
+                rows = self.query(account, 'SELECT ' + fields + ' FROM campaign WHERE '
+                    + f"segments.date BETWEEN '{start}' AND '{end}' AND campaign.advertising_channel_type = '{channel}'")
+                report['share_period_metrics'].extend({'campaign_id': str(r['campaign']['id']),
+                    'since': str(start), 'until': str(end), **r.get('metrics', {})} for r in rows)
+            except AppError:
+                report['overview_warnings'].append(('搜尋' if channel == 'SEARCH' else 'PMAX') + '整段曝光占比未取得；仍可核對每日原始值。')
+        report['budget_metrics'] = []
+        try:
+            rows = self.query(account, 'SELECT campaign.id, campaign.name, campaign.status, campaign.primary_status, campaign.primary_status_reasons, '
+                'campaign_budget.id, campaign_budget.name, campaign_budget.amount_micros, campaign_budget.explicitly_shared, campaign_budget.period FROM campaign')
+            checked = datetime.now(TAIPEI).isoformat(timespec='seconds')
+            for item in rows:
+                campaign, budget = item['campaign'], item.get('campaignBudget', {})
+                identifier = str(campaign['id'])
+                report['budget_metrics'].append({'scope': 'campaign', 'id': identifier,
+                    'name': campaign.get('name'), 'budget_id': str(budget.get('id', '')),
+                    'amount': str(cost_from_micros({'costMicros': budget['amountMicros']})) if budget.get('amountMicros') is not None else None,
+                    'period': {'DAILY': '每日', 'CUSTOM_PERIOD': '自訂期間'}.get(budget.get('period'), budget.get('period', '未取得')),
+                    'shared': budget.get('explicitlyShared', False), 'status': campaign.get('status'),
+                    'primary_status': campaign.get('primaryStatus'), 'reasons': campaign.get('primaryStatusReasons', []), 'read_at': checked})
+                for row in report['rows']:
+                    if str(row['campaign_id']) == identifier:
+                        row['current_status'] = campaign.get('status')
+        except AppError:
+            report['overview_warnings'].append('Google 目前預算／投放狀態未取得；歷史花費仍可查看。')
         return report
 
     def fetch_account_spend(self, account, start, end):

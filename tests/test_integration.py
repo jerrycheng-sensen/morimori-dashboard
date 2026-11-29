@@ -468,8 +468,12 @@ def test_meta_overview_classification_engagement_and_direct_period_reach(monkeyp
           'inline_post_engagement':'12','spend':'50','impressions':'1000','inline_link_clicks':'20',
           'actions':[{'action_type':'booking','value':'2'}]}
     session=Session([Response({'currency':'TWD','timezone_name':'Asia/Taipei'}),Response({'data':[item]}),
-                     Response({'data':[{'reach':'900'}]}),Response({'data':[{'campaign_id':'123','reach':'850'}]})])
-    report=MetaProvider({'META_ACCESS_TOKEN':'secret'},session).fetch_overview({**account(),'meta_action_type':'booking'},'2026-11-08','2026-11-08')
+                     Response({'data':[{'reach':'900'}]}),Response({'data':[{'campaign_id':'123','reach':'850'}]}),
+                     Response({'data':[]}),Response({'data':[]})])
+    provider=MetaProvider({'META_ACCESS_TOKEN':'secret'},session)
+    original_get=provider._get
+    provider._get=lambda path,params: {} if not path else original_get(path,params)
+    report=provider.fetch_overview({**account(),'meta_action_type':'booking'},'2026-11-08','2026-11-08')
     assert report['rows'][0]['campaign_objective']=='OUTCOME_TRAFFIC'
     assert report['rows'][0]['engagements']==12 and report['rows'][0]['conversions']==2
     assert [r['reach'] for r in report['reach_metrics']]==[900,850]
@@ -479,10 +483,13 @@ def test_meta_overview_classification_engagement_and_direct_period_reach(monkeyp
 
 def test_optional_meta_reach_failures_do_not_hide_core_kpis():
     session=Session([Response({'currency':'TWD'}),Response({'data':[{'date_start':'2026-11-08','campaign_id':'123','spend':'50'}]}),
-                     Response({'error':{'code':100}},status=500),Response({'error':{'code':100}},status=500)])
-    report=MetaProvider({'META_ACCESS_TOKEN':'secret'},session).fetch_overview(account(),'2026-11-08','2026-11-08')
+                     *[Response({'error':{'code':100}},status=500) for _ in range(4)]])
+    provider=MetaProvider({'META_ACCESS_TOKEN':'secret'},session)
+    original_get=provider._get
+    provider._get=lambda path,params: {} if not path else original_get(path,params)
+    report=provider.fetch_overview(account(),'2026-11-08','2026-11-08')
     assert report['rows'][0]['spend']==50 and report['reach_metrics']==[]
-    assert len(report['overview_warnings'])==2
+    assert len(report['overview_warnings'])==4
 
 
 def test_optional_google_interactions_never_change_cost_or_conversion_totals(monkeypatch):

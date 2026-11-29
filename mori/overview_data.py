@@ -123,13 +123,16 @@ def metrics(frame, cash=False, cfg=None):
     bookings, clicks, impressions = (known_sum(frame, k) for k in ('conversions', 'clicks', 'impressions'))
     landing, engagement = known_sum(frame, 'landing_views'), known_sum(frame, 'engagements')
     outbound = known_sum(frame, 'outbound_clicks')
+    all_clicks = known_sum(frame, 'all_clicks')
     return {'spend': cost, 'bookings': bookings, 'cpa': divide(cost, bookings),
             'clicks': clicks, 'impressions': impressions, 'landing': landing, 'engagement': engagement,
             'cpc': divide(cost, clicks), 'cpm': divide(cost * 1000, impressions),
             'ctr': divide(clicks, impressions), 'landing_cost': divide(cost, landing),
             'outbound_clicks': outbound, 'outbound_ctr': divide(outbound, impressions),
             'landing_rate': divide(landing, clicks), 'cpe': divide(cost, engagement),
-            'booking_click_rate': divide(bookings, clicks)}
+            'booking_click_rate': divide(bookings, clicks),
+            'all_clicks': all_clicks, 'all_cpc': divide(cost, all_clicks),
+            'outbound_cpc': divide(cost, outbound)}
 
 
 def reach_for(frame, reports, period):
@@ -141,11 +144,25 @@ def reach_for(frame, reports, period):
     for report in reports:
         if report.get('account_key') != key:
             continue
+        # A project may clip the dates of an otherwise identical set of ads.
+        # Whole-query reach cannot stand in for that partial date selection.
+        whole = [r for r in report.get('rows', []) if str(r.get('ad_id')) in ids]
+        signature = lambda rows: {(str(r.get('ad_id')), str(r.get('date'))) for r in rows}
+        if signature(whole) != signature(frame.to_dict('records')):
+            continue
         for item in report.get('reach_metrics', []):
             if (item.get('since'), item.get('until')) != tuple(map(str, period)):
                 continue
             if item.get('scope') == 'selection' and sorted(item.get('ad_ids', [])) == ids:
                 return item.get('reach')
+            if item.get('scope') in ('ad', 'adset'):
+                field = item['scope'] + '_id'
+                if field in frame and frame[field].astype(str).nunique() == 1:
+                    identifier = str(frame[field].iloc[0])
+                    whole_scope = [r for r in report.get('rows', []) if str(r.get(field)) == identifier]
+                    if (str(item.get(field)) == identifier and len(whole_scope) == len(frame)
+                            and signature(whole_scope) == signature(frame.to_dict('records'))):
+                        return item.get('reach')
             if item.get('scope') == 'campaign' and frame.campaign_id.nunique() == 1:
                 cid = str(frame.campaign_id.iloc[0])
                 whole = [r for r in report.get('rows', []) if str(r.get('campaign_id')) == cid]

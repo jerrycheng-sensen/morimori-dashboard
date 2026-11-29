@@ -2,7 +2,7 @@
 from decimal import Decimal
 
 from mori.core import AppError
-from mori.overview_data import activity_type, project_groups, project_slice
+from mori.overview_data import activity_type, strategy, project_groups, project_slice
 
 
 def fetch_overview_account(account, provider, start, end, settings, selected='all'):
@@ -37,6 +37,8 @@ def fetch_overview_account(account, provider, start, end, settings, selected='al
     for kind in ('曝光', '流量', '互動', '轉換'):
         mask = [activity_type(r) == kind for r in frame.to_dict('records')]
         selections.append(frame.loc[mask])
+    for kind in ('再行銷', '新客'):
+        selections.append(frame.loc[[strategy(r) == kind for r in frame.to_dict('records')]])
     seen = set()
     for part in selections:
         if part.empty:

@@ -10,6 +10,8 @@ import streamlit as st
 from mori.core import TAIPEI
 from mori.design_system import section_heading
 from mori.money_display import money_html, money_text, money_table
+from mori.overview_tables import (campaign_shares, performance_rows, budget_settings,
+                                  basic_demand_rows, result_metric, numeric)
 from mori.overview_data import (activity_type, strategy, metrics, divide, known_sum,
                                 project_groups, project_slice, reach_for,
                                 adjusted_budget, ownership_audit)
@@ -40,32 +42,8 @@ def heading(title, description):
 
 
 def search_shares(frame, reports):
-    """Only show original campaign/day ratios, never an invalid average share."""
-    rows = []
-    for report in reports:
-        key = report.get('account_key')
-        selected = frame[frame.account_key == key]
-        for item in report.get('search_metrics', []):
-            part = selected[(selected.campaign_id.astype(str) == item['campaign_id']) & (selected.date.astype(str) == item['date'])]
-            whole = [r for r in report.get('rows', []) if str(r['campaign_id']) == item['campaign_id'] and r['date'] == item['date']]
-            if part.empty or len(part) != len(whole):
-                continue
-            def percent(field):
-                value = item.get(field)
-                if value is None:
-                    return '未取得'
-                v = Decimal(str(value))
-                # Google uses boundary sentinel values; do not imply exactness.
-                if v == Decimal('.0999'):
-                    return '<10%'
-                if v == Decimal('.9001'):
-                    return '>90%'
-                return rate(v)
-            rows.append({'活動': str(part.campaign_name.iloc[0]), '日期': item['date'],
-                         '搜尋曝光占比': percent('searchImpressionShare'),
-                         '預算不足流失占比': percent('searchBudgetLostImpressionShare'),
-                         '排名不足流失占比': percent('searchRankLostImpressionShare')})
-    return rows
+    """Compatibility wrapper for the original daily-share table."""
+    return campaign_shares(frame, reports)
 
 
 def type_panel(frame, platform, reports, period, cash, cfg):
@@ -79,6 +57,16 @@ def type_panel(frame, platform, reports, period, cash, cfg):
         types.append('待分類' if platform == 'meta' else '其他')
     heading('Meta｜四大核心效益' if platform == 'meta' else 'Google｜搜尋與 PMAX',
             '按活動目的評估成果；每類都保留訂位作為補充。' if platform == 'meta' else '先看訂位與 CPA，再看需求承接及素材群組。')
+    total = metrics(part, cash, cfg)
+    total_reach = reach_for(part, reports, period) if platform == 'meta' else None
+    platform_summary = {'平台': PLATFORMS[platform], '花費': total['spend'], '訂位': total['bookings'],
+                        'CPA': total['cpa'], '曝光': total['impressions'], '點擊': total['clicks'],
+                        'CTR': total['ctr'], 'CPC': total['cpc']}
+    if platform == 'meta':
+        platform_summary.update({'觸及人數': total_reach,
+            '頻率': divide(total['impressions'], numeric(total_reach)), 'CPM': total['cpm'],
+            '連外點擊': total['outbound_clicks'], '連外 CTR': total['outbound_ctr']})
+    metric_table([platform_summary])
     denom = metrics(part, cash, cfg)['spend']
     # Two columns remain legible on a laptop; native columns stack on phones.
     for offset in range(0, len(types), 2):
@@ -104,17 +92,28 @@ def type_panel(frame, platform, reports, period, cash, cfg):
                     st.caption('連結點擊 ' + number(m['clicks']) + ' · 連結 CPC ' + unit_cost(m['cpc']))
                     st.caption('連外點擊 ' + number(m['outbound_clicks']) + ' · 連外 CTR ' + rate(m['outbound_ctr']))
                 elif kind == '互動':
-                    st.metric('貼文互動', number(m['engagement']))
-                    st.write('每次貼文互動 ' + unit_cost(m['cpe']))
+                    label, result, result_cost = result_metric(scope, m, reach_for(scope, reports, period))
+                    st.metric(label, number(result))
+                    st.write('每次成果成本 ' + unit_cost(result_cost))
                     st.caption('影片 ThruPlay ' + number(known_sum(scope, 'video_thruplays')) + '；影片與貼文互動分開，不相加。')
                 else:
                     st.metric('平台回報訂位', number(m['bookings']))
                     st.write('訂位 CPA ' + unit_cost(m['cpa']))
                     st.caption('點擊 ' + number(m['clicks']) + ' · CPC ' + unit_cost(m['cpc']))
+                if platform == 'google':
+                    st.caption('曝光 ' + number(m['impressions']) + ' · 點閱率 ' + rate(m['ctr']))
+                if platform == 'meta' and kind != '曝光':
+                    reach = reach_for(scope, reports, period)
+                    st.caption('觸及 ' + number(reach) + ' · 頻率 ' + number(divide(m['impressions'], numeric(reach)))
+                               + ' · CPM ' + unit_cost(m['cpm']))
                 if kind in ('曝光', '流量', '互動'):
                     st.caption('補充：訂位 ' + number(m['bookings']) + ' · CPA ' + unit_cost(m['cpa']))
     chosen = st.radio(PLATFORMS[platform] + ' 深入查看', ['全部', *types], horizontal=True, key='overview_type_' + platform)
     detail = part if chosen == '全部' else part[part['_type'] == chosen]
+    purposes = sorted({strategy(r) for r in detail.to_dict('records')})
+    purpose = st.selectbox('投放用途', ['全部', *purposes], key='overview_strategy_' + platform)
+    if purpose != '全部':
+        detail = detail.loc[[strategy(r) == purpose for r in detail.to_dict('records')]]
     with st.expander(PLATFORMS[platform] + ' 配置、策略分組與活動明細', expanded=chosen != '全部'):
         scope = detail.copy()
         scope['_strategy'] = [strategy(r) for r in scope.to_dict('records')]
@@ -130,14 +129,39 @@ def type_panel(frame, platform, reports, period, cash, cfg):
             st.caption('策略按活動／群組名稱標示；新客投放不等於已證明是首次用餐的顧客。指定配置為曝光20%、流量5%、互動5%、新客轉換25%、再行銷轉換45%，上表為實際配置。')
             st.caption('四類以平台活動目標辨識；缺少目標時只採用明確的活動名稱前綴，其餘保留待分類。')
         else:
-            shares = search_shares(scope, reports)
+            shares = campaign_shares(scope, reports, period)
             if shares:
-                st.dataframe(pd.DataFrame(shares), hide_index=True, width='stretch')
-            st.caption('搜尋占比保留活動／日原始範圍；專案只涵蓋部分廣告時不挪用整個活動的占比。PMAX 以素材群組查看。')
-        render_detail(scope, cash, cfg, platform)
+                st.markdown('**活動整段曝光占比**')
+                metric_table(shares)
+            else:
+                st.caption('此範圍尚無可套用的整段曝光占比。部分廣告／素材群組不挪用整個活動占比。')
+            with st.expander('每天的搜尋曝光與流失占比'):
+                metric_table(campaign_shares(scope, reports))
+            st.caption('占比直接使用平台回傳的同範圍數值，不平均每日百分比。PMAX 預算流失占比為不適用，其餘未回傳欄位顯示未取得。')
+        render_detail(scope, cash, cfg, platform, reports, period)
 
 
-def render_detail(frame, cash, cfg, platform='combined'):
+def metric_table(rows, key=None):
+    """Sortable numeric cells with consistent units; blanks remain explicit."""
+    if not rows:
+        st.caption('此範圍沒有可顯示的資料。')
+        return
+    data = pd.DataFrame(rows)
+    config = {}
+    ratios = {'CTR', '連外 CTR'}
+    for field in data:
+        if field in ratios:
+            data[field] = data[field].map(lambda v: float(v) * 100 if pd.notna(v) else None)
+            config[field] = st.column_config.NumberColumn(field, format='%.2f%%')
+        elif any(isinstance(v, Decimal) for v in data[field]):
+            data[field] = data[field].map(lambda v: float(v) if pd.notna(v) else None)
+            is_money = any(s in field for s in ('花費', '成本', 'CPA', 'CPC', 'CPM', '預算')) and '比例' not in field
+            config[field] = st.column_config.NumberColumn(field, format='$%.2f' if is_money else '%.2f')
+    st.dataframe(data, hide_index=True, width='stretch', column_config=config, key=key,
+                 height=min(560, 42 + 36 * len(data)))
+
+
+def render_detail(frame, cash, cfg, platform='combined', reports=(), period=()):
     if frame.empty:
         return
     query = st.text_input('搜尋活動、廣告或素材群組', key='overview_detail_query_' + platform)
@@ -146,19 +170,30 @@ def render_detail(frame, cash, cfg, platform='combined'):
     if query:
         text = data[fields].fillna('').astype(str).agg(' '.join, axis=1)
         data = data[text.str.contains(query, regex=False, case=False)]
-    rows, platforms = [], []
-    keys = [k for k in ('account_key', 'platform', 'campaign_id', 'campaign_name', 'adset_id', 'adset_name', 'ad_id', 'ad_name', 'asset_group_id', 'asset_group_name') if k in data]
-    for identity, values in data.groupby(keys, dropna=False):
-        m = metrics(values, cash, cfg)
-        row = values.iloc[0]
-        rows.append({'平台': PLATFORMS[row.platform], '活動': row.campaign_name,
-                     '廣告／素材群組': row.get('asset_group_name') if pd.notna(row.get('asset_group_name')) and row.get('asset_group_name') else row.get('ad_name', ''),
-                     'ID': str(row.get('asset_group_id') or row.get('ad_id') or row.campaign_id),
-                     '花費': m['spend'], '訂位': number(m['bookings']), 'CPA': m['cpa'],
-                     '曝光': number(m['impressions']), '點擊': number(m['clicks']), 'CPC': m['cpc']})
-        platforms.append(row.platform)
+    level = st.radio('明細層級', ['campaign', 'adset', 'ad'],
+        format_func=lambda k: {'campaign': '廣告活動', 'adset': '廣告組合／群組', 'ad': '廣告／PMAX 素材群組'}[k],
+        horizontal=True, key='overview_detail_level_' + platform)
+    rows = performance_rows(data, reports, period, cash, cfg, level)
+    mode = st.radio('表格欄位', ['核心指標', '全部指標'], horizontal=True, key='overview_detail_columns_' + platform)
+    if mode == '核心指標':
+        core = {'平台', '幣別', '活動', '類型', '用途', '廣告組合／群組', '廣告／素材群組', '狀態',
+                '目前預算設定', '花費金額', '成果類型', '成果', '每次成果成本', '訂位次數', '訂位 CPA', '曝光次數', '觸及人數', '頻率', '點擊次數', 'CPC'}
+        shown = [{k: v for k, v in r.items() if k in core} for r in rows]
+    else:
+        shown = rows
+    metric_table(shown, 'overview_full_table_' + platform)
+    st.caption('— 代表未取得或不適用；成本以總花費除以總成果計算。Meta CPC 分為全部／連結／連外點擊，避免混用。')
+    if platform == 'meta':
+        st.caption('成果類型依可取得的最佳化目標辨識；混合目標分開查看。標示「參考」的成果尚不能視為後台成果欄的完全對帳。')
     if rows:
-        money_table(st, pd.DataFrame(rows), platforms, {'花費', 'CPA', 'CPC'}, unit_columns={'CPA','CPC'})
+        st.download_button('下載本表完整指標 CSV', pd.DataFrame(rows).to_csv(index=False).encode('utf-8-sig'),
+            'mori-' + platform + '-' + level + '.csv', 'text/csv', key='overview_table_csv_' + platform, on_click='ignore')
+    with st.expander('目前預算與投放狀態'):
+        st.caption('以下是讀取時的設定，不是歷史每日預算。活動／組合／共享預算不相加；專案核准金額請查看「專案預算」。')
+        budgets = budget_settings(data, reports)
+        metric_table(budgets)
+        if not budgets:
+            st.info('尚未取得此範圍的目前預算設定；請按「讀取數據」更新。')
 
 
 def project_table(frame, groups, view, loaded, settings, cash, cfg):
@@ -309,6 +344,18 @@ def render_workspace(view, keys, period, settings, names, account_by_key):
         st.caption('Google 總覽與模型統一採「預約」類別的轉換欄，不混入路線、來電、門市造訪或所有轉換；不再因事件更名要求手填切換日。')
     if not group:
         project_table(frame, groups, view, loaded, settings, cash, cfg)
+    heading('基本需求承接實績', '單獨核對再行銷與品牌搜尋；這是已觀察到的投放，不是預算上限預測。')
+    basis_period = view['period']
+    if group:
+        basis_period = (max(view['period'][0], min(p['start'] for p in group['plans'])),
+                        min(view['period'][1], max(p['end'] for p in group['plans'])))
+    observed_until = datetime.fromisoformat(view['at']).astimezone(TAIPEI).date().isoformat()
+    basis_period = (basis_period[0], min(basis_period[1], observed_until))
+    if incomplete:
+        st.warning('資料未完整，暫不列基本需求合計。成功讀取的平台仍可在下方核對。')
+    else:
+        metric_table(basic_demand_rows(shown, basis_period, cash, cfg))
+    st.caption('觀測期間：' + ' — '.join(basis_period) + '。每日平均含未投放日，不含未來日期；另列有花費日數。當日資料可能尚未完整。兩平台訂位分開，不當作去重人數；未辨識到廣告不代表沒有需求。')
     for currency, values in shown.groupby('currency'):
         if len(set(shown.currency)) > 1:
             st.subheader(currency)
@@ -320,20 +367,25 @@ def render_workspace(view, keys, period, settings, names, account_by_key):
                 continue
             type_panel(values, p, view['reports'], view['period'], cash, cfg)
     heading('每天的變化', '兩平台分開畫線，方便辨識花費與訂位的變化。')
-    indicator = st.radio('趨勢指標', ['spend', 'bookings', 'cpa'], format_func=lambda k: {'spend': '花費', 'bookings': '訂位', 'cpa': 'CPA'}[k], horizontal=True, key='overview_trend_metric')
+    trend_labels = {'spend': '花費', 'bookings': '訂位', 'cpa': 'CPA', 'impressions': '曝光',
+                    'clicks': '連結／Google 點擊', 'cpc': 'CPC', 'ctr': 'CTR', 'cpm': 'CPM',
+                    'landing': 'Meta 頁面瀏覽', 'engagement': 'Meta 貼文互動'}
+    indicator = st.selectbox('趨勢指標', list(trend_labels), format_func=trend_labels.get, key='overview_trend_metric')
     for currency, values in shown.groupby('currency'):
         chart_rows = []
         for (p, day), part in values.groupby(['platform', 'date']):
             value = metrics(part, cash, cfg)[indicator]
             chart_rows.append({'date': day, 'value': float(value) if value is not None else None, '平台': PLATFORMS[p]})
-        spec = chart_spec({'spend':'廣告花費','bookings':'平台回報訂位','cpa':'CPA'}[indicator], '#17421E', indicator != 'bookings')
+        spec = chart_spec(trend_labels[indicator], '#17421E', indicator in ('spend', 'cpa', 'cpc', 'cpm'))
+        if indicator == 'ctr':
+            spec['encoding']['y']['axis'] = {'format': '.1%'}
         spec['encoding']['y']['stack'] = None
         spec['encoding']['color'] = {'field': '平台', 'scale': {'domain': ['Meta', 'Google Ads'], 'range': ['#17421E', '#ad8c55']}, 'legend': {'title': None, 'orient': 'top'}}
         for layer in spec['layer']:
             layer['mark'].pop('color', None)
         st.vega_lite_chart(pd.DataFrame(chart_rows), spec, width='stretch')
     with st.expander('全部廣告明細與匯出'):
-        render_detail(shown, cash, cfg)
+        render_detail(shown, cash, cfg, reports=view['reports'], period=view['period'])
         output = shown.drop(columns=[c for c in shown if any(isinstance(v, (dict, list)) for v in shown[c])], errors='ignore').copy()
         st.download_button('下載每日明細 CSV', output.to_csv(index=False).encode('utf-8-sig'), 'mori-ad-daily.csv', 'text/csv', on_click='ignore')
         export_key = (view['at'], selected, platform, cash)
@@ -342,6 +394,10 @@ def render_workspace(view, keys, period, settings, names, account_by_key):
             buffer = io.BytesIO()
             with pd.ExcelWriter(buffer, engine='openpyxl') as writer:
                 output.to_excel(writer, index=False, sheet_name='每日廣告明細')
+                pd.DataFrame(performance_rows(shown, view['reports'], view['period'], cash, cfg)).to_excel(writer, index=False, sheet_name='活動完整指標')
+                pd.DataFrame(basic_demand_rows(shown, basis_period, cash, cfg)).to_excel(writer, index=False, sheet_name='基本需求承接實績')
+                pd.DataFrame(budget_settings(shown, view['reports'])).to_excel(writer, index=False, sheet_name='目前預算設定')
+                pd.DataFrame(campaign_shares(shown, view['reports'], view['period'])).to_excel(writer, index=False, sheet_name='整段搜尋曝光占比')
                 pd.DataFrame([{'專案': group['name'] if group else '全部帳號', '開始': view['period'][0], '結束': view['period'][1],
                                '每日原始花費口徑': '後台花費，未加服務費與稅', '畫面顯示口徑': '含服務費與稅' if cash else '後台花費',
                                '訂位口徑': '各平台歸因訂位，未去重'}]).to_excel(writer, index=False, sheet_name='查詢口徑')
