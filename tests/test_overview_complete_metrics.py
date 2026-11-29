@@ -55,6 +55,15 @@ def test_pmax_shares_do_not_show_budget_loss_or_average_daily_percentages():
     assert not campaign_shares(frame.iloc[:1], [report], ('2026-10-01', '2026-10-02'))
 
 
+def test_search_share_matching_survives_nan_from_mixed_pmax_dataframe():
+    search = sample().assign(account_key='g', platform='google', channel='SEARCH')
+    pmax = search.assign(campaign_id='9', asset_group_id='8', channel='PERFORMANCE_MAX')
+    combined = pd.concat([search, pmax])
+    report = {'account_key': 'g', 'rows': search.to_dict('records') + pmax.to_dict('records'),
+              'search_metrics': [{'campaign_id': '1', 'date': '2026-10-01', 'searchImpressionShare': '.5'}]}
+    assert len(campaign_shares(combined, [report])) == 1
+
+
 def test_shared_budget_appears_once_and_not_multiplied_by_children():
     frame = sample().assign(account_key='g', platform='google')
     extra = frame.copy().assign(campaign_id='9', campaign_name='另一活動')

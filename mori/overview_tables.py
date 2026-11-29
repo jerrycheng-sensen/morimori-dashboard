@@ -45,7 +45,12 @@ def campaign_shares(frame, reports, period=None):
             if not period:
                 part = part[part.date.astype(str) == day]
                 whole = [r for r in whole if str(r['date']) == day]
-            unit = lambda r: str(r.get('asset_group_id') or r.get('ad_id') or r['campaign_id'])
+            def unit(row):
+                for field in ('asset_group_id', 'ad_id', 'campaign_id'):
+                    value = row.get(field)
+                    if value is not None and pd.notna(value) and str(value):
+                        return str(value)
+                return ''
             signature = lambda rows: {(unit(r), str(r['date'])) for r in rows}
             if part.empty or len(part) != len(whole) or signature(whole) != signature(part.to_dict('records')):
                 continue
@@ -181,7 +186,9 @@ def performance_rows(frame, reports, period, cash=False, cfg=None, level='campai
             common.update({'曝光次數': m['impressions'], '連結點擊次數' if platform == 'meta' else '點擊次數': m['clicks']})
             if platform == 'google':
                 common.update({'CTR': m['ctr'], 'CPC': m['cpc']})
-            common['狀態'] = '／'.join(sorted({STATUS.get(r.get('current_status'), r.get('current_status') or '未取得') for r in group.to_dict('records')}))
+            states = {str(r['current_status']) for r in group.to_dict('records')
+                      if r.get('current_status') is not None and pd.notna(r.get('current_status'))}
+            common['狀態'] = '／'.join(sorted(STATUS.get(value, value) for value in states)) or '未取得'
             output.append(common)
     return output
 
