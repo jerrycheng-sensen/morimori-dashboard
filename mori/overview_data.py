@@ -1,6 +1,6 @@
 """Shared, snapshot-only project attribution and weighted overview metrics."""
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import re
 
 from mori.project_matching import conditions, verified_match
@@ -111,7 +111,13 @@ def known_sum(frame, field):
 
 
 def divide(a, b):
-    return a / b if a is not None and b is not None and b > 0 else None
+    # API reach is float; accounting uses Decimal. Normalize both before any
+    # arithmetic, also rejecting NaN/infinity and zero denominators.
+    try:
+        a, b = Decimal(str(a)), Decimal(str(b))
+        return a / b if a.is_finite() and b.is_finite() and b > 0 else None
+    except (InvalidOperation, TypeError, ValueError):
+        return None
 
 
 def metrics(frame, cash=False, cfg=None):

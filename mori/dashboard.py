@@ -95,8 +95,8 @@ def previous_period(period):
 
 def overview_controls(names, settings=None):
     st.html(stylesheet())
-    st.markdown(page_header('廣告成效總覽','掌握投入與訂位，找出值得調整的地方。','MORI / PERFORMANCE'), unsafe_allow_html=True)
-    with st.container(key='overview_query', border=True):
+    st.markdown(page_header('廣告成效','投入、訂位與預算，一頁掌握。','MORI / PERFORMANCE'), unsafe_allow_html=True)
+    with st.container(key='overview_query'):
         from mori.overview_data import project_groups
         groups = project_groups(settings or {})
         pending = st.session_state.pop('overview_pending_project', None)
@@ -106,17 +106,22 @@ def overview_controls(names, settings=None):
         options = ['all', *groups]
         if st.session_state.get('overview_query_project', 'all') not in options:
             st.session_state.overview_query_project = 'all'
-        selected = st.selectbox('專案', options, format_func=lambda k: '全部帳號成效' if k == 'all' else groups[k]['name'], key='overview_query_project')
-        a, b = st.columns([2, 1], vertical_alignment='bottom')
-        keys = a.multiselect('廣告帳號', list(names), default=list(names), format_func=names.get, key='overview_accounts')
+        a, b, c, d = st.columns([2.2, 1.3, 1, .9], vertical_alignment='bottom')
+        selected = a.selectbox('專案', options, format_func=lambda k: '全部帳號成效' if k == 'all' else groups[k]['name'], key='overview_query_project')
         presets = ['近 7 天', '昨天', '近 30 天', '近 90 天', '本月', '專案完整走期', '自訂日期']
         preset = b.selectbox('查詢期間', presets, key='overview_period_preset')
+        read = c.button('讀取數據', type='primary', icon=':material/refresh:', key='overview_read',width='stretch')
+        with d.popover('查詢設定', icon=':material/tune:', width='stretch'):
+            keys = st.multiselect('廣告帳號', list(names), default=list(names), format_func=names.get, key='overview_accounts')
+            compare = st.checkbox('與前期比較', value=True, help='與前一個相同天數期間比較。', key='overview_compare')
+            st.toggle('含服務費與稅', value=False, key='overview_cash')
+            st.caption('預設為後台未稅花費；Meta 另計儲值費及稅，Google 另計稅。')
+        st.session_state.overview_query_has_cash = True
         today = datetime.now(TAIPEI).date()
         yesterday = today - timedelta(days=1)
         if preset == '專案完整走期' and selected != 'all':
             plans = groups[selected]['plans']
             period = (date.fromisoformat(min(p['start'] for p in plans)), min(today, date.fromisoformat(max(p['end'] for p in plans))))
-            st.caption('沿用專案預算設定的廣告走期：' + ' — '.join(map(str, period)))
             keys = [k for k in keys if k in {p['account_key'] for p in plans}]
         elif preset == '專案完整走期':
             st.info('請先選擇專案；目前暫列近 7 天。')
@@ -126,11 +131,9 @@ def overview_controls(names, settings=None):
         else:
             start = yesterday if preset == '昨天' else today.replace(day=1) if preset == '本月' else today-timedelta(days=90 if preset == '近 90 天' else 30 if preset == '近 30 天' else 7)
             period = (start, max(start, yesterday))
-        c, d = st.columns([3, 1], vertical_alignment='center')
-        compare = c.checkbox('與前期比較', value=True, help='使用相同天數；例如本次 7 天，就與前 7 天比較。', key='overview_compare')
-        read = d.button('讀取數據', type='primary', icon=':material/refresh:', key='overview_read',width='stretch')
         if len(period) == 2:
-            st.caption(f'本次查詢 {period[0]:%Y/%m/%d} — {period[1]:%Y/%m/%d} · 依各帳號時區。按「讀取數據」更新，下方切換檢視沿用本次資料。')
+            days = (period[1] - period[0]).days + 1
+            st.caption(f'{period[0]:%Y/%m/%d} — {period[1]:%Y/%m/%d} · {days} 天 · {len(keys)} 個帳號')
     return keys, period, compare, read
 
 

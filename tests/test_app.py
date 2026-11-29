@@ -414,8 +414,8 @@ def test_overview_redesign_comparison_and_local_filters_reuse_loaded_snapshot(mo
     view = app.session_state['report_view']
     assert view['comparison'] and len(view['previous_reports']) == 2
     assert view['loaded_keys'] == ['demo_meta','demo_google']
-    assert any('Meta 訂位' in m.value and 'mori-overview-card' in m.value for m in app.markdown)
-    assert any('Google Ads 訂位' in m.value and 'mori-overview-card' in m.value for m in app.markdown)
+    assert any('Meta 訂位' in str(m.proto) and 'mori-overview-card' in str(m.proto) for m in app.get('html'))
+    assert any('Google Ads 訂位' in str(m.proto) and 'mori-overview-card' in str(m.proto) for m in app.get('html'))
     app.radio(key='overview_platform').set_value('meta').run()
     assert not app.exception
     assert app.session_state['report_view'] == view
@@ -444,7 +444,7 @@ def test_overview_group_drilldown_opens_matching_budget_project(monkeypatch):
     app.button(key='overview_read').click().run()
     app.selectbox(key='overview_local_project').set_value('fixture').run()
     assert not app.exception
-    assert any('$18,900' in m.value and 'mori-overview-card' in m.value for m in app.markdown)
+    assert any('$18,900' in str(m.proto) and 'mori-overview-card' in str(m.proto) for m in app.get('html'))
     app.button(key='overview_open_budget').click().run()
     assert not app.exception
     assert app.sidebar.radio[0].value == '專案預算'

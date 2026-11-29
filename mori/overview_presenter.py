@@ -1,0 +1,81 @@
+"""Escaped, accessible overview components. No API calls or forecast values."""
+from html import escape
+from decimal import Decimal
+
+from mori.money_display import money_html
+from mori.overview_tables import numeric
+from mori.design_system import icon_svg
+
+
+def number(value, places=0):
+    value = numeric(value)
+    if value is None:
+        return '—'
+    return f'{value:,.{places}f}' if places == 0 else f'{value:,.{places}f}'.rstrip('0').rstrip('.')
+
+
+def money(value, platform='combined'):
+    return money_html(numeric(value), platform)
+
+
+def sparkline(values):
+    values = [numeric(v) for v in values]
+    # Gaps are not interpolated or replaced by zero.
+    if len(values) < 2 or any(v is None for v in values):
+        return ''
+    low, high = min(values), max(values)
+    points = ' '.join(f'{i * 118 / (len(values)-1):.1f},{28 - float((v-low)/(high-low))*24 if high>low else 16:.1f}' for i,v in enumerate(values))
+    return '<svg class="mori-spark" viewBox="0 0 120 32" aria-hidden="true"><polyline points="'+points+'" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>'
+
+
+def kpi(label, value, note, *, monetary=False, platform='combined', focus=False, suffix='', trend=()):
+    display = money(value, platform) if monetary else escape(number(value, 2)) + escape(suffix)
+    return ('<article class="mori-overview-card mori-stat'+(' is-primary' if focus else '')+'">'
+            '<div class="mori-stat-top"><span>'+escape(label)+'</span>'+icon_svg('budget' if monetary else 'chart')+'</div>'
+            '<strong class="mori-stat-value">'+display+'</strong><div class="mori-stat-bottom"><span>'+escape(note)+'</span>'+sparkline(trend)+'</div></article>')
+
+
+def allocation(meta, google, *, budget=None, spend=None, period_complete=False):
+    meta, google = numeric(meta), numeric(google)
+    total = meta + google if meta is not None and google is not None else None
+    fraction = float(meta / total * 100) if total and total > 0 else 0
+    legend = ''.join('<div class="mori-allocation-row"><span><i class="'+kind+'"></i>'+label+'</span><strong>'+money(value, platform)+'</strong></div>'
+        for label,value,kind,platform in [('Meta',meta,'meta','meta'),('Google Ads',google,'google','google')])
+    budget, spend = numeric(budget), numeric(spend)
+    extra = ''
+    if budget is not None and budget > 0 and spend is not None:
+        pct = spend / budget * 100
+        clamped = max(0, min(100, float(pct)))
+        extra = ('<div class="mori-budget-summary"><span>'+('整檔預算進度' if period_complete else '查詢花費占預算')+'</span>'
+            '<strong class="'+('is-over' if pct>100 else '')+'">'+number(pct,2)+'%</strong></div>'
+            '<div class="mori-budget-track"><i style="width:'+str(clamped)+'%"></i></div>'
+            '<div class="mori-budget-foot"><span>核准預算 '+money(budget)+'</span><span>'+('超出 ' if spend>budget else '差額 ')+money(abs(budget-spend))+'</span></div>')
+    return ('<section class="mori-allocation" aria-label="平台花費配置"><div class="mori-panel-kicker">BUDGET ALLOCATION</div>'
+        '<h3>預算花在哪裡</h3><div class="mori-allocation-track" aria-label="Meta 花費占比 '+number(fraction,1)+'%">'
+        '<i style="width:'+str(fraction)+'%"></i></div>'+legend+extra+'</section>')
+
+
+def platform_card(label, platform, m, spend_share):
+    brand = 'M' if platform == 'meta' else 'G'
+    return ('<article class="mori-platform-card"><header><span class="mori-platform-brand '+platform+'">'+brand+'</span>'
+        '<div><h3>'+escape(label)+'</h3><span>占總投入 '+number(spend_share,1)+'%</span></div>'
+        '<strong>'+money(m['spend'],platform)+'</strong></header><div class="mori-platform-stats">'
+        '<div><span>平台回報訂位</span><strong>'+number(m['bookings'],0 if platform=='meta' else 2)+'</strong></div>'
+        '<div><span>每筆訂位 CPA</span><strong>'+money(m['cpa'])+'</strong></div>'
+        '<div><span>廣告曝光</span><strong>'+number(m['impressions'])+'</strong></div></div></article>')
+
+
+def effect_card(kind, label, value, spend, share, first, second, *, empty=False):
+    return ('<article class="mori-effect-card'+(' is-empty' if empty else '')+'"><div class="mori-effect-top"><h3>'+escape(kind)+'</h3>'
+        '<span>'+('未投放' if empty else number(share,1)+'% 預算')+'</span></div>'
+        '<strong>'+('—' if empty else escape(number(value,2)))+'</strong><p>'+escape('本期沒有此類廣告' if empty else label)+'</p>'
+        '<div class="mori-effect-footer"><span>'+escape(first)+'</span><span>'+escape(second)+'</span></div></article>')
+
+
+def basic_card(row):
+    observed = row['花費'] is not None
+    return ('<article class="mori-basic-card"><div><span class="mori-panel-kicker">EXISTING DEMAND</span><h3>'+escape(row['基本需求來源'])+'</h3>'
+        '<p>'+escape('已辨識投放實績' if observed else '本次尚未辨識到符合廣告')+'</p></div>'
+        '<div class="mori-basic-stats"><div><span>已投入</span><strong>'+money(row['花費'])+'</strong></div>'
+        '<div><span>平均每日投入</span><strong>'+money(row['平均每日花費'])+'</strong></div>'
+        '<div><span>訂位 CPA</span><strong>'+money(row['CPA'])+'</strong></div></div></article>')

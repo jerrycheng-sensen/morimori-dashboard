@@ -220,7 +220,7 @@ class MetaProvider:
                     raise AppError('活動觸及回傳重複。')
                 report['reach_metrics'].extend(collected)
             except AppError as exc:
-                warnings.append('Meta 整段' + ('帳號' if level == 'account' else '活動') + '觸及未完整回報；不以每日觸及相加替代。')
+                warnings.append('Meta 整段' + {'account':'帳號','campaign':'活動','adset':'廣告組合','ad':'廣告'}[level] + '觸及未完整回報；不以每日觸及相加替代。')
                 if any(code in str(exc) for code in ('代碼 190', '代碼 4', '代碼 17')):
                     break
         report['overview_warnings'] = warnings
@@ -324,11 +324,11 @@ class MetaProvider:
                     rows[-1]['conversion_raw'] = next((x.get('value') for x in item.get('actions', []) if x.get('action_type') == action), '0') if action else None
                 if overview:
                     rows[-1].update(campaign_objective=item.get('objective', ''),
-                                    all_clicks=number(item['clicks']) if item.get('clicks') is not None else None,
-                                    engagements=number(item['inline_post_engagement']) if item.get('inline_post_engagement') is not None else None,
-                                    landing_views=actions.get('landing_page_view', 0.) if 'actions' in item else None,
-                                    outbound_clicks=sum(number(v.get('value')) for v in item['outbound_clicks']) if 'outbound_clicks' in item else None,
-                                    video_thruplays=sum(number(v.get('value')) for v in item['video_thruplay_watched_actions']) if 'video_thruplay_watched_actions' in item else None)
+                                    all_clicks=number(item.get('clicks', 0)),
+                                    engagements=number(item.get('inline_post_engagement', 0)),
+                                    landing_views=actions.get('landing_page_view', 0.),
+                                    outbound_clicks=sum(number(v.get('value')) for v in item.get('outbound_clicks', [])),
+                                    video_thruplays=sum(number(v.get('value')) for v in item.get('video_thruplay_watched_actions', [])))
                 if budget:
                     rows[-1].update(spend_raw=str(item['spend']), date_stop=end,
                                     attribution_unit='每則廣告／整段走期')

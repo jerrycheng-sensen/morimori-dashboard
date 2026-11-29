@@ -99,6 +99,9 @@
     "tests/test_google_booking_category.py",
     "BOOKING_CATEGORY_UPDATE.md",
     "mori/overview_tables.py",
-    "tests/test_overview_complete_metrics.py"
+    "tests/test_overview_complete_metrics.py",
+    "mori/overview_home.py",
+    "mori/overview_presenter.py",
+    "tests/test_overview_visual.py"
   ]
 }
