@@ -60,11 +60,10 @@ def model_segments(settings,plan,account,start,end):
 
 def bucket(platform,row):
     if platform=='google': return {'SEARCH':'搜尋','PERFORMANCE_MAX':'PMax'}.get(row.get('channel'),'其他／待分類')
-    name=row.get('campaign_name','');prefix=re.split(r'[|｜]',name)[0].strip()
-    objective=row.get('campaign_objective')
-    kind={'OUTCOME_AWARENESS':'曝光','REACH':'曝光','BRAND_AWARENESS':'曝光','OUTCOME_TRAFFIC':'流量','LINK_CLICKS':'流量',
-          'OUTCOME_ENGAGEMENT':'互動','POST_ENGAGEMENT':'互動','OUTCOME_SALES':'轉換','CONVERSIONS':'轉換'}.get(objective)
-    kind=kind or next((v for v in ('曝光','流量','互動','轉換') if v in prefix),None)
+    from mori.overview_data import activity_type
+    name=row.get('campaign_name','')
+    kind=activity_type({**row,'platform':platform})
+    if kind=='待分類':kind=None
     if kind!='轉換': return kind or '其他／待分類'
     return '轉換／再行銷' if '再行銷' in name else '轉換／新客' if '新客' in name else '轉換／未標新舊客'
 

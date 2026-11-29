@@ -111,7 +111,7 @@ if st.session_state.get('last_navigation_page') != page:
     st.session_state.last_navigation_page = page
 st.sidebar.caption("台灣時間 " + datetime.now(TAIPEI).strftime("%Y/%m/%d %H:%M"))
 with st.sidebar.expander("系統資訊與外觀"):
-    st.caption("系統版本：2026.11.29.63")
+    st.caption("系統版本：2026.11.29.64")
     logo = st.file_uploader("品牌 Logo（此次瀏覽使用）", type=["png", "jpg", "jpeg"])
     if logo:
         st.image(logo, width=180)
@@ -206,11 +206,12 @@ if page == "數據總覽":
                 model_store=st.session_state.demo_festival_store
             render_festival_model(settings,model_store,lambda a:provider_for(a,creds),save_settings)
         else:
-            keys, period, compare, read = overview_controls(names)
+            keys, period, compare, read = overview_controls(names, settings)
             if read:
                 if len(period) != 2 or not keys:
                     st.error('請選擇完整日期與至少一個帳號。')
                 else:
+                    overview_project_id = st.session_state.get('overview_query_project', 'all')
                     def load_period(start, end):
                         if demo:
                             reports = []
@@ -221,13 +222,16 @@ if page == "數據總覽":
                                     row['account_key'] = account['key']
                                 reports.append(result)
                             return reports, []
+                        from mori.overview_loading import fetch_overview_account
                         return fetch_accounts([account_by_key[k] for k in keys],
-                                              lambda account: {**provider_for(account, creds).fetch_overview(account, start, end), 'account_key': account['key']})
+                                              lambda account: fetch_overview_account(account, provider_for(account, creds), start, end, settings,
+                                                  overview_project_id))
                     with st.spinner('讀取廣告數據與比較期間…' if compare else '讀取廣告數據…'):
                         reports, errors = load_period(*period)
                         earlier = previous_period(period)
                         previous_reports, previous_errors = load_period(*earlier) if compare else ([], [])
                     st.session_state.report_view = {'reports': reports, 'errors': errors, 'keys': keys,
+                        'project_id': st.session_state.get('overview_query_project', 'all'),
                         'loaded_keys': [r['account_key'] for r in reports], 'period': tuple(map(str, period)),
                         'at': datetime.now(TAIPEI).isoformat(), 'comparison': compare,
                         'previous_reports': previous_reports, 'previous_errors': previous_errors,

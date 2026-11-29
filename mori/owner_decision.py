@@ -2,8 +2,8 @@
 
 Solves the fitted curve rather than substituting an observed boundary. Points
 outside training support are explicitly extrapolations, never verified budgets.
-Joint cost uses both platforms; the conservative booking standard uses only the
-previously confirmed Meta event, avoiding addition of overlapping platform counts.
+Joint cost and attributed outcomes both use every verified platform. These are
+platform-reported bookings, not deduplicated bookings or incremental profit.
 """
 import math
 from datetime import date,timedelta
@@ -78,17 +78,16 @@ def joint_projects(projects,cfg=None,expected_platforms=None):
         comps=p.get('components',[]);actual={c['platform'] for c in comps}
         required=set(expected_platforms.get(p['id'],actual))
         if not required<=actual: return None,'部分平台花費未完整取得，不能把缺少的成本當成零。'
-        meta=[c for c in comps if c['platform']=='meta']
-        if not meta: return None,'尚無已確認的 Meta 訂位標準。'
-        if any(c.get('bookings_valid',p.get('bookings_valid',False)) is False for c in meta):
-            return None,'Meta 訂位事件尚未核對，暫不推估。'
+        if not comps: return None,'尚無已確認的雙平台訂位資料。'
+        if any(c.get('bookings_valid',p.get('bookings_valid',False)) is False for c in comps):
+            return None,'部分平台的歷史訂位事件尚未核對；請先完成事件核對，不再以 Meta 訂位搭配雙平台成本推估。'
         if p.get('currency')!='TWD': return None,'檔期幣別需為 TWD。'
         daily={}
         for c in comps:
             for r in c['rows']:
                 values=daily.setdefault(r['date'],[Decimal(0),Decimal(0)])
                 values[0]+=dec(r['spend'])*factor(c['platform'],cfg)
-                if c['platform']=='meta':values[1]+=dec(r['bookings'])
+                values[1]+=dec(r['bookings'])
         current=date.fromisoformat(p['ad_start']);stop=date.fromisoformat(p['read_through']);rows=[]
         while current<=stop:
             cost,bookings=daily.get(str(current),[Decimal(0),Decimal(0)])
@@ -117,7 +116,7 @@ def owner_answers(projects,through,days,cfg=None,expected_platforms=None):
             if low>=high:fit={'status':'unsupported','reason':'歷史檔期沒有共同投放強度可校準。'}
             else:fit={**fit,'ranges':{'all':[low,high]}}
     answers=solve_answers(fit,days,float(cfg['reference_cpa']))
-    answers['booking_basis']='沿用已確認的 Meta 購買事件；Google 花費完整計入、未核對的 Google 訂位效果不列入。這是整檔保守成本情境，不稱為 Meta CPA，也不是雙平台實際去重總訂位。'
+    answers['booking_basis']='採已核對的 Meta 與 Google 每日花費及各自訂位事件。成果為平台回報合計，可能重複歸因；預算答案是此歸因口徑下的管理情境，不是已證明不虧錢的金額。'
     answers['diagnostics']=fitted['aggregate'].get('diagnostics',[])
     answers['fit']=fit
     # Per-flight differences are empirical sensitivity, not a confidence interval.

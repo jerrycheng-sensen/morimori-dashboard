@@ -101,7 +101,7 @@ def _reference(snapshot,models,selected,days):
 def render_festival_model(settings,store,factory,persist):
     st.html(stylesheet())
     with st.container(key='festival_workspace'):
-        st.markdown(page_header('檔期投放決策','核對需求承接、追加投資與預期新增利潤；以兩個月檔期規劃。','MORI / CAMPAIGN INTELLIGENCE'),unsafe_allow_html=True)
+        st.markdown(page_header('檔期投放決策','核對雙平台實績，推估預算上限與 CPA 甜蜜點；依各檔實際規劃期間計算。','MORI / CAMPAIGN INTELLIGENCE'),unsafe_allow_html=True)
         try:
             groups=festival_groups(settings);signature=source_signature(settings)
         except AppError as exc:

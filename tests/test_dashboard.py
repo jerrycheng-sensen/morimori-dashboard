@@ -98,7 +98,9 @@ render_report(st.session_state.view,['m','g'],('2026-11-16','2026-11-16'),st.ses
                                  'period':('2026-11-16','2026-11-16'),'at':'2026-11-17T09:00:00+08:00'}
     app.run()
     assert not app.exception
-    kpis = [m.value for m in app.markdown if '<article class="overview-kpi">' in m.value]
-    assert len(kpis)==3 and all('<div class="overview-kpi-value">—</div>' in k for k in kpis)
-    assert any('data-money-value="$120"' in m.value for m in app.markdown)
-    assert any('資料讀取不完整' in m.value for m in app.warning)
+    cards = [m.value for m in app.markdown if '<article class="mori-overview-card' in m.value]
+    assert len(cards)==4
+    assert '廣告投入' in cards[0] and '$120' not in cards[0]
+    assert 'Meta 訂位' in cards[1] and '>2<' in cards[1]
+    assert 'Google Ads 訂位' in cards[2] and '未取得' in cards[2]
+    assert any('資料未完整' in m.value or '尚未完整' in m.value for m in app.warning)

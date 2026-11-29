@@ -1,7 +1,7 @@
 """Decision-first presentation for two-calendar-month festival planning."""
 import copy
 import html
-from datetime import datetime
+from datetime import datetime, date
 from decimal import Decimal
 
 import pandas as pd
@@ -183,8 +183,19 @@ def render_investment_decision(settings,snapshot,selected,persist):
         cfg=economic_controls(settings,persist)
         st.caption('兩個核心金額皆採公司總支出，含 Meta 儲值費與雙平台稅額；不是只看後台花費。')
     today=datetime.now(TAIPEI).date()
-    begin=st.date_input('檔期開始日期',value=today,key='owner_flight_start')
-    begin,end,days=two_month_window(begin)
+    reference=next((p for p in snapshot.get('projects',[]) if p['id']==selected),None)
+    default_start=date.fromisoformat(reference['ad_start']) if reference else today
+    default_end=date.fromisoformat(reference['ad_end']) if reference else two_month_window(default_start)[1]
+    if st.session_state.get('owner_date_scope') != selected:
+        st.session_state.owner_flight_start=default_start
+        st.session_state.owner_flight_end=default_end
+        st.session_state.owner_date_scope=selected
+    a,b=st.columns(2)
+    begin=a.date_input('檔期廣告開始日期',value=default_start,key='owner_flight_start')
+    end=b.date_input('檔期廣告結束日期',value=default_end,key='owner_flight_end')
+    if end<begin:
+        st.error('廣告結束日期不能早於開始日期。');return
+    days=(end-begin).days+1
     st.caption(f'本次推估：{begin:%Y/%m/%d} — {end:%Y/%m/%d}，共 {days} 天；採目前資料所對應的投放配置。')
     projects=[p for p in snapshot.get('projects',[]) if selected=='all' or p['id']==selected]
     accounts={a['key']:a for a in settings.get('accounts',[])}
@@ -224,7 +235,7 @@ def render_investment_decision(settings,snapshot,selected,persist):
             'config':{'font':'Microsoft JhengHei','background':'transparent','view':{'stroke':None},'axis':{'labelFontSize':16,'titleFontSize':17}}},width='stretch')
     with st.expander('這兩個數字怎麼算？',expanded=False):
         st.write('1. 先把同一檔期的 Meta 與 Google 花費加上各自費用與稅，建立每日公司總支出。')
-        st.write('2. 沿用你先前確認的 Meta 購買事件作保守訂位標準；Google 成本完整計入，未核對的 Google 訂位不另外加進成果。這是全檔成本情境，不是 Meta CPA。')
+        st.write('2. Meta 與 Google 都使用已核對的訂位事件，包含已設定的歷史分段事件。任一平台未核對就暫停答案，不再拿 Meta 單邊成果推估整檔投資。平台合計可能重複歸因，仍不是實際去重訂位。')
         st.write('3. 用各檔每日支出與上述訂位擬合反應曲線；求出平均 CPA 最低點，以及邊際 CPA 在下降效益區觸及管理門檻的位置。')
         st.write('4. 兩個點直接由曲線求解，不再用歷史日花費的最大值／最小值代替。超出歷史強度就標示外推。')
         st.write('預估使用歷史配置與典型檔期規模，不包含尚未發生的促銷、競價、素材與門店容量變化。$201 是指定的投放管理門檻，不是由本模型重新驗證的財務損益。')
@@ -235,6 +246,18 @@ def render_investment_decision(settings,snapshot,selected,persist):
         for key,label in [('ceiling','預算上限'),('sweet','CPA 甜蜜點預算')]:
             if sensitivity.get(key):
                 a,b=sensitivity[key];st.caption(label+'的逐檔模型差異：'+money_text(a)+' — '+money_text(b)+'；這是歷史檔期差異，不是信賴區間。')
-    with st.expander('平台、承接來源與舊版計算明細',expanded=False):
-        render_investment_details(settings,snapshot,selected,persist)
+    with st.expander('本次採用的歷史平台實績',expanded=False):
+        rows=[]
+        for project in projects:
+            for platform,label in [('meta','Meta'),('google','Google Ads')]:
+                components=[c for c in project.get('components',[]) if c['platform']==platform]
+                if not components:continue
+                spend=sum((Decimal(c['spend']) for c in components),Decimal(0))
+                bookings=sum((Decimal(c['bookings']) for c in components),Decimal(0))
+                checked=all(c.get('bookings_valid',False) for c in components)
+                rows.append({'檔期':project['name'],'平台':label,'廣告開始':project['ad_start'],'廣告結束':project['ad_end'],
+                             '後台花費':float(spend),'平台訂位':float(bookings),'後台 CPA':float(spend/bookings) if bookings else None,
+                             '事件核對':'已核對' if checked else '待核對'})
+        if rows:st.dataframe(pd.DataFrame(rows),hide_index=True,width='stretch')
+        st.caption('本表為歷史後台實績，未加服務費與稅；上方預算答案為含費用公司支出。兩者用途不同。')
     return answer

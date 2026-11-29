@@ -462,7 +462,8 @@ def test_meta_malformed_batch_cannot_shift_names_between_ids():
         provider._get('',{'ids':'101,102','fields':'id,name'})
 
 
-def test_meta_overview_classification_engagement_and_direct_period_reach():
+def test_meta_overview_classification_engagement_and_direct_period_reach(monkeypatch):
+    monkeypatch.setattr('mori.meta_names.refresh_names', lambda *args: None)
     item={'date_start':'2026-11-08','campaign_id':'123','ad_id':'456','objective':'OUTCOME_TRAFFIC',
           'inline_post_engagement':'12','spend':'50','impressions':'1000','inline_link_clicks':'20',
           'actions':[{'action_type':'booking','value':'2'}]}
@@ -487,15 +488,16 @@ def test_optional_meta_reach_failures_do_not_hide_core_kpis():
 def test_optional_google_interactions_never_change_cost_or_conversion_totals(monkeypatch):
     provider=GoogleProvider({'GOOGLE_CLIENT_ID':'id','GOOGLE_CLIENT_SECRET':'secret','GOOGLE_REFRESH_TOKEN':'refresh'})
     base={'rows':[{'campaign_id':'123','date':'2026-11-08','spend_raw':'50.123456','spend':50.123456,'conversions':2.5}],'currency':'TWD'}
-    monkeypatch.setattr(provider,'fetch',lambda *args:copy.deepcopy(base))
+    monkeypatch.setattr(provider,'fetch_model',lambda *args:copy.deepcopy(base))
     monkeypatch.setattr(provider,'query',lambda *args:[{'campaign':{'id':'123'},'segments':{'date':'2026-11-08'},'metrics':{'interactions':'100'}}])
     result=provider.fetch_overview(account('google'),'2026-11-08','2026-11-08')
-    assert result['rows'][0]['interactions']==100
+    assert result['campaign_metrics'][0]['interactions']==100
+    assert 'interactions' not in result['rows'][0]  # do not multiply campaign metrics across ads
     assert result['rows'][0]['spend_raw']=='50.123456' and result['rows'][0]['conversions']==2.5
     def fail(*args): raise AppError('optional unavailable')
     monkeypatch.setattr(provider,'query',fail)
     result=provider.fetch_overview(account('google'),'2026-11-08','2026-11-08')
-    assert result['rows'][0]==base['rows'][0] and result['overview_warnings']
+    assert result['rows'][0]=={**base['rows'][0],'attribution_detail':True} and result['overview_warnings']
 
 
 def test_optional_meta_metric_fallback_preserves_core_and_auth_errors_do_not_retry(monkeypatch):
@@ -509,7 +511,7 @@ def test_optional_meta_metric_fallback_preserves_core_and_auth_errors_do_not_ret
     monkeypatch.setattr(provider,'_fetch',fetch)
     monkeypatch.setattr(provider,'_get',lambda *args:{'data':[]})
     result=provider.fetch_overview(account(),'2026-11-08','2026-11-08')
-    assert attempts==[True,False] and result['rows']==base['rows'] and result['overview_warnings']
+    assert attempts==[True,False] and result['rows']==[{**base['rows'][0],'attribution_detail':True}] and result['overview_warnings']
     attempts.clear()
     def auth(*args,**kwargs):
         attempts.append(True)

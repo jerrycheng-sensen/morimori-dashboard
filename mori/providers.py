@@ -134,6 +134,16 @@ class MetaProvider:
         daily['whole_rows'] = whole['rows']
         daily['attribution_detail'] = True
         daily['model_basis'] = 'Meta 整段花費核對＋逐日指定訂位事件'
+        # Share the same objective classification with the overview.
+        try:
+            objectives = self._fetch(account, start, end, budget=False, overview=True)
+            lookup = {(str(r['ad_id']), r['date']): r for r in objectives['rows']}
+            for row in daily['rows']:
+                extra = lookup.get((str(row['ad_id']), row['date']), {})
+                for key in ('campaign_objective', 'engagements', 'landing_views', 'video_thruplays'):
+                    row[key] = extra.get(key)
+        except AppError:
+            daily.setdefault('overview_warnings', []).append('活動目標指標未完整取得，類型保留待分類。')
         return daily
 
     def fetch_overview(self, account, start, end):
@@ -146,6 +156,12 @@ class MetaProvider:
             # Optional classification/engagement fields must not take away core KPIs.
             report = self.fetch(account, start, end)
             warnings.append('Meta 活動目標／互動資料未讀取成功；基本花費與訂位仍可查看。')
+        if report['rows']:
+            from mori.meta_names import refresh_names
+            refresh_names(self._get, account, report['rows'])
+        report['attribution_detail'] = True
+        for row in report['rows']:
+            row['attribution_detail'] = True
         report['reach_metrics'] = []
         for level in ('account', 'campaign'):
             try:
@@ -178,6 +194,21 @@ class MetaProvider:
                     break
         report['overview_warnings'] = warnings
         return report
+
+    def fetch_selection_reach(self, account, ad_ids, start, end):
+        """One deduplicated query per exact displayed selection; no daily sum."""
+        identifiers = sorted(set(str(x) for x in ad_ids))
+        if not identifiers or len(identifiers) > 500 or any(not x.isdigit() for x in identifiers):
+            return None
+        data = self._get('act_' + str(account['account_id']).removeprefix('act_') + '/insights', {
+            'level': 'account', 'fields': 'reach', 'time_increment': 'all_days',
+            'time_range': json.dumps({'since': str(start), 'until': str(end)}),
+            'filtering': json.dumps([{'field': 'ad.id', 'operator': 'IN', 'value': identifiers}])})
+        rows = data.get('data')
+        if not isinstance(rows, list) or len(rows) > 1 or data.get('paging', {}).get('next'):
+            raise AppError('選定廣告的觸及資料不完整。')
+        return {'scope': 'selection', 'ad_ids': identifiers, 'since': str(start), 'until': str(end),
+                'reach': number(rows[0]['reach']) if rows and 'reach' in rows[0] else None}
 
     def fetch_account_spend(self, account, start, end):
         start, end = check_dates(start, end)
@@ -223,7 +254,7 @@ class MetaProvider:
                   "time_range": json.dumps({"since": start, "until": end}), "time_increment": "all_days" if budget else 1,
                   "use_unified_attribution_setting": "true", "action_report_time": "impression", "limit": 500}
         if overview:
-            params['fields'] += ',objective,inline_post_engagement'
+            params['fields'] += ',objective,inline_post_engagement,video_thruplay_watched_actions'
         if budget:
             params['fields'] = 'date_start,date_stop,campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend'
         rows, seen_cursors = [], set()
@@ -262,7 +293,9 @@ class MetaProvider:
                     rows[-1]['conversion_raw'] = next((x.get('value') for x in item.get('actions', []) if x.get('action_type') == action), '0') if action else None
                 if overview:
                     rows[-1].update(campaign_objective=item.get('objective', ''),
-                                    engagements=number(item['inline_post_engagement']) if item.get('inline_post_engagement') is not None else None)
+                                    engagements=number(item['inline_post_engagement']) if item.get('inline_post_engagement') is not None else None,
+                                    landing_views=actions.get('landing_page_view', 0.) if 'actions' in item else None,
+                                    video_thruplays=sum(number(v.get('value')) for v in item['video_thruplay_watched_actions']) if 'video_thruplay_watched_actions' in item else None)
                 if budget:
                     rows[-1].update(spend_raw=str(item['spend']), date_stop=end,
                                     attribution_unit='每則廣告／整段走期')
@@ -436,7 +469,10 @@ class GoogleProvider:
         return report
 
     def fetch_overview(self, account, start, end):
-        report = self.fetch(account, start, end)
+        # Project budget attribution needs ad / asset-group rows, not campaign totals.
+        report = self.fetch_model(account, start, end) if conversion_ready(account) else self.fetch_budget(account, start, end)
+        for row in report['rows']:
+            row['attribution_detail'] = True
         report['overview_warnings'] = []
         try:
             rows = self.query(account, "SELECT campaign.id, segments.date, metrics.interactions FROM campaign WHERE "
@@ -447,10 +483,18 @@ class GoogleProvider:
                 if key in interactions:
                     raise AppError('主要互動資料回傳重複，暫不使用。')
                 interactions[key] = number(row.get('metrics', {}).get('interactions'))
-            for row in report['rows']:
-                row['interactions'] = interactions.get((str(row['campaign_id']),row['date']))
+            # Keep campaign metrics separate: copying them to every ad multiplies totals.
+            report['campaign_metrics'] = [{'campaign_id': cid, 'date': day, 'interactions': value}
+                                          for (cid, day), value in interactions.items()]
         except AppError:
             report['overview_warnings'].append('Google 主要互動資料未完整讀取；基本花費與訂位仍可查看。')
+        try:
+            share_rows = self.query(account, "SELECT campaign.id, segments.date, metrics.impressions, metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share FROM campaign WHERE "
+                                    + f"segments.date BETWEEN '{start}' AND '{end}' AND campaign.advertising_channel_type = 'SEARCH'")
+            report['search_metrics'] = [{'campaign_id': str(r['campaign']['id']), 'date': r['segments']['date'],
+                                        **r.get('metrics', {})} for r in share_rows]
+        except AppError:
+            report['overview_warnings'].append('搜尋曝光占比未取得；訂位與花費仍可查看。')
         return report
 
     def fetch_account_spend(self, account, start, end):

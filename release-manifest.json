@@ -90,6 +90,11 @@
     "mori/investment_ui.py",
     "tests/test_investment_model.py",
     "mori/owner_decision.py",
-    "tests/test_owner_decision.py"
+    "tests/test_owner_decision.py",
+    "mori/overview_data.py",
+    "mori/overview_workspace.py",
+    "mori/overview_loading.py",
+    "tests/test_overview_workspace.py",
+    "OVERVIEW_UPDATE.md"
   ]
 }

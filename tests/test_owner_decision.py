@@ -35,15 +35,23 @@ class OwnerDecisionTests(unittest.TestCase):
         above=metrics(f,r['ceiling']['daily_cash']*1.01,60)
         self.assertGreater(above['marginal_cpa'],201)
 
-    def test_all_platform_costs_but_only_confirmed_meta_bookings_and_no_mutation(self):
+    def test_all_platform_costs_and_all_verified_platform_bookings_without_mutation(self):
         p={'id':'a','ad_start':'2026-11-01','read_through':'2026-11-01','currency':'TWD','bookings_valid':False,
            'components':[{'platform':'meta','bookings_valid':True,'rows':[{'date':'2026-11-01','spend':'100','bookings':'10'}]},
-                         {'platform':'google','bookings_valid':False,'rows':[{'date':'2026-11-01','spend':'200','bookings':'100'}]}]}
+                         {'platform':'google','bookings_valid':True,'rows':[{'date':'2026-11-01','spend':'200','bookings':'100'}]}]}
         before=copy.deepcopy(p);rows,reason=joint_projects([p],expected_platforms={'a':{'meta','google'}})
         self.assertIsNone(reason)
         self.assertEqual(Decimal(rows[0]['rows'][0]['spend']),Decimal('318.1500'))
-        self.assertEqual(Decimal(rows[0]['rows'][0]['bookings']),10)
+        self.assertEqual(Decimal(rows[0]['rows'][0]['bookings']),110)
         self.assertEqual(p,before)
+
+    def test_unverified_google_event_blocks_answers_instead_of_using_meta_only(self):
+        p={'id':'a','currency':'TWD','components':[
+            {'platform':'meta','bookings_valid':True,'rows':[]},
+            {'platform':'google','bookings_valid':False,'rows':[]}]}
+        rows,reason=joint_projects([p],expected_platforms={'a':{'meta','google'}})
+        self.assertIsNone(rows)
+        self.assertIn('歷史訂位事件',reason)
 
     def test_missing_google_cost_never_becomes_zero(self):
         p={'id':'a','components':[{'platform':'meta','rows':[]}]}
