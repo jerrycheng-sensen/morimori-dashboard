@@ -367,12 +367,23 @@ class GoogleProvider:
         if not infos or not infos[0].get("customer", {}).get("currencyCode"):
             raise AppError("Google 未回傳帳號幣別，已停止加總。")
         info = infos[0]["customer"]
-        selected = account.get("google_conversion_mode", "selected") == "selected"
+        category = account.get('google_booking_category') == 'BOOK_APPOINTMENT'
+        selected = account.get("google_conversion_mode", "selected") == "selected" and not category
         where = f"segments.date BETWEEN '{start}' AND '{end}'"
         # 先查成本，不能將 cost 跟 conversion_action 分段查詢混在一起，避免漏成本或重複加總。
         raw = self.query(account, "SELECT campaign.id, campaign.name, campaign.advertising_channel_type, segments.date, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions, metrics.conversions_value FROM campaign WHERE " + where)
         conversion_map = {}
         ids = account.get("google_action_ids", [])
+        if category:
+            conversions = self.query(account, "SELECT campaign.id, segments.date, segments.conversion_action_category, metrics.conversions, metrics.conversions_value FROM campaign WHERE " + where + " AND segments.conversion_action_category = 'BOOK_APPOINTMENT'")
+            seen = set()
+            for row in conversions:
+                if row.get('segments',{}).get('conversionActionCategory') != 'BOOK_APPOINTMENT':
+                    raise AppError('Google 預約類別回傳不符，未混入其他轉換。')
+                key = (str(row['campaign']['id']), row['segments']['date'])
+                if key in seen: raise AppError('Google 預約類別資料重複，已停止加總。')
+                seen.add(key)
+                conversion_map[key] = (number(row.get('metrics',{}).get('conversions')), number(row.get('metrics',{}).get('conversionsValue')))
         if selected and ids:
             if any(not str(x).isdigit() for x in ids):
                 raise AppError("Google 轉換動作 ID 不正確。")
@@ -388,7 +399,9 @@ class GoogleProvider:
         for row in raw:
             campaign, metrics = row["campaign"], row.get("metrics", {})
             key = (str(campaign["id"]), row["segments"]["date"])
-            if selected:
+            if category:
+                total, value = conversion_map.get(key, (0., 0.))
+            elif selected:
                 total, value = conversion_map.get(key, (0.0, 0.0)) if ids else (None, None)
             else:
                 total, value = number(metrics.get("conversions")), number(metrics.get("conversionsValue"))
@@ -400,7 +413,11 @@ class GoogleProvider:
                          "impressions": number(metrics.get("impressions")), "clicks": number(metrics.get("clicks")),
                          "conversions": total, "conversion_value": value})
         return {"rows": rows, "currency": info["currencyCode"], "timezone": info.get("timeZone", "未提供"),
-                "account_name": info.get("descriptiveName", account["name"]), "conversion_ready": conversion_ready(account)}
+                "account_name": info.get("descriptiveName", account["name"]), "conversion_ready": category or conversion_ready(account)}
+
+    def fetch_booking_model(self, account, start, end):
+        """Dashboard/model policy: BOOK_APPOINTMENT category, Conversions column."""
+        return self.fetch_model({**account, 'google_booking_category': 'BOOK_APPOINTMENT'}, start, end)
 
     def fetch_model(self, account, start, end):
         """Join selected booking events to the same ad/asset-group daily units.
@@ -408,10 +425,11 @@ class GoogleProvider:
         Costs are never queried together with conversion_action segmentation.
         An unsupported conversion query fails this model source, not the overview.
         """
-        if not conversion_ready(account):
+        category = account.get('google_booking_category') == 'BOOK_APPOINTMENT'
+        if not category and not conversion_ready(account):
             raise AppError('尚未設定 Google 訂位事件，不能建立檔期模型。')
         report = self.fetch_budget(account, start, end)
-        selected = account.get('google_conversion_mode','selected') == 'selected'
+        selected = account.get('google_conversion_mode','selected') == 'selected' and not category
         allowed = set(map(str,account.get('google_action_ids',[])))
         ids_seen = set()
         all_seen=set();event_rows=[]
@@ -423,10 +441,14 @@ class GoogleProvider:
                 continue
             fields = ['campaign.id',unit,'segments.date']
             fields += ['segments.conversion_action','metrics.all_conversions'] if selected else ['metrics.conversions']
+            if category: fields += ['segments.conversion_action_category']
             sql = 'SELECT ' + ', '.join(fields) + ' FROM ' + resource + f" WHERE segments.date BETWEEN '{start}' AND '{end}'"
             sql += " AND campaign.advertising_channel_type " + ("= 'PERFORMANCE_MAX'" if is_asset else "!= 'PERFORMANCE_MAX'")
+            if category: sql += " AND segments.conversion_action_category = 'BOOK_APPOINTMENT'"
             for item in self.query(account,sql):
-                action = item.get('segments',{}).get('conversionAction','').split('/')[-1] if selected else 'primary'
+                action = item.get('segments',{}).get('conversionAction','').split('/')[-1] if selected else 'BOOK_APPOINTMENT' if category else 'primary'
+                if category and item.get('segments',{}).get('conversionActionCategory') != 'BOOK_APPOINTMENT':
+                    raise AppError('Google 廣告明細的預約類別回傳不符。')
                 uid = str(item[response_key]['id'] if is_asset else item[response_key]['ad']['id'])
                 key = (str(item['campaign']['id']),uid,item['segments']['date'],is_asset)
                 raw_event=Decimal(str(item.get('metrics',{}).get('allConversions' if selected else 'conversions',0)))
@@ -460,6 +482,12 @@ class GoogleProvider:
             if row.get('conversions') is None or abs(detailed.get((str(row['campaign_id']),row['date']),Decimal(0))-Decimal(str(row['conversions']))) > Decimal('.000001'):
                 raise AppError('Google 活動與廣告明細的訂位尚未同步，模型保留上次成功結果，稍後重新核對。')
         report['event_rows']=event_rows
+        if category:
+            report.update(booking_category='BOOK_APPOINTMENT', category_reconciled=True,
+                          events_audited=True, event_catalog=[{'id':'BOOK_APPOINTMENT','name':'預約類別（轉換）'}],
+                          model_basis='Google 預約類別（轉換）＋同一廣告／素材群組逐日花費')
+            for row in report['rows']:row['booking_category']='BOOK_APPOINTMENT'
+            return report
         try:
             metadata=self.query(account,'SELECT conversion_action.id, conversion_action.name, conversion_action.status FROM conversion_action')
             report['event_catalog']=[{'id':str(r['conversionAction']['id']),'name':r['conversionAction'].get('name','')} for r in metadata]
@@ -471,7 +499,7 @@ class GoogleProvider:
 
     def fetch_overview(self, account, start, end):
         # Project budget attribution needs ad / asset-group rows, not campaign totals.
-        report = self.fetch_model(account, start, end) if conversion_ready(account) else self.fetch_budget(account, start, end)
+        report = self.fetch_booking_model(account, start, end)
         for row in report['rows']:
             row['attribution_detail'] = True
         report['overview_warnings'] = []

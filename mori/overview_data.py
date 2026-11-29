@@ -82,7 +82,7 @@ def project_slice(frame, plans, period, settings=None):
                 return frame.iloc[:0], '部分廣告名稱尚未核對，暫不列出專案合計。'
             if matched:
                 selected.add(index)
-                if settings and row.platform == 'google':
+                if settings and row.platform == 'google' and row.get('booking_category') != 'BOOK_APPOINTMENT':
                     timelines = settings.get('festival_model', {}).get('booking_timelines', {}).get(plan['id'], [])
                     if timelines:
                         rules = [r for r in timelines if r['since'] <= str(row['date']) <= r['until']]

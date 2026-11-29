@@ -303,10 +303,10 @@ def render_workspace(view, keys, period, settings, names, account_by_key):
             st.warning(text)
         from mori.runner import conversion_label
         for key in sorted(relevant):
-            st.write(names.get(key, key) + '｜' + conversion_label(account_by_key[key]))
+            st.write(names.get(key, key) + '｜' + ('預約類別（轉換）' if account_by_key[key]['platform']=='google' else conversion_label(account_by_key[key])))
         for report in view['reports']:
             st.caption(str(report.get('account_name', report.get('account_key', ''))) + '｜時區 ' + str(report.get('timezone', '未取得')))
-        st.caption('歷史檔期事件若曾切換，投資模型使用已核對的分段事件；此總覽預設沿用目前帳號事件，選定專案時套用已設定的歷史事件期間。')
+        st.caption('Google 總覽與模型統一採「預約」類別的轉換欄，不混入路線、來電、門市造訪或所有轉換；不再因事件更名要求手填切換日。')
     if not group:
         project_table(frame, groups, view, loaded, settings, cash, cfg)
     for currency, values in shown.groupby('currency'):

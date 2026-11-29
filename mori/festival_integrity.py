@@ -42,6 +42,8 @@ def validate_timelines(settings):
 
 
 def model_segments(settings,plan,account,start,end):
+    if account.get('google_booking_category')=='BOOK_APPOINTMENT':
+        return [(account,start,end,True)]
     timelines=validate_timelines(settings)
     if plan['id'] not in timelines: return [(account,start,end,False)]
     segments=[];next_day=start
@@ -70,6 +72,16 @@ def bucket(platform,row):
 
 def event_audit(report,matched,account,start,end,confirmed=False):
     """Only outcomes for immutable units already attributed to this project."""
+    if account['platform']=='google' and report.get('booking_category')=='BOOK_APPOINTMENT':
+        count=sum((amount(r.get('conversion_raw',r.get('conversions'))) for r in matched),Decimal(0))
+        dates=[str(r['date']) for r in matched if amount(r.get('conversion_raw',r.get('conversions')))>0]
+        checked=report.get('category_reconciled') is True
+        return {'status':'checked' if checked else 'needs_review',
+                'reason':None if checked else 'Google 預約類別的活動與明細尚未對帳一致。',
+                'category':'BOOK_APPOINTMENT','selected':['BOOK_APPOINTMENT'],'selected_bookings':str(count),
+                'since':str(start),'until':str(end),'confirmed_timeline':False,
+                'events':[{'id':'BOOK_APPOINTMENT','name':'預約類別（轉換）','selected':True,'count':str(count),
+                           'first_date':min(dates,default=None),'last_date':max(dates,default=None)}]}
     platform=account['platform'];selected=set(account.get('google_action_ids',[])) if platform=='google' else {account.get('meta_action_type','')}
     lookup={(str(r['campaign_id']),str(r.get('asset_group_id') or r.get('ad_id')),r['date']):r for r in matched}
     rows=report.get('event_rows',[]);names={str(e['id']):e.get('name','') for e in report.get('event_catalog',[])}

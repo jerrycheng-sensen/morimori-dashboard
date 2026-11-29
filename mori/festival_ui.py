@@ -47,7 +47,7 @@ def model_settings(settings,persist,scope,snapshot,factory):
 
 
 def booking_settings(settings,persist,projects):
-    st.write('僅列 Google 歷史事件供核對；不更動 GTM 或帳號設定，也不把不同事件直接相加。')
+    st.write('Google 統一採「預約」類別的轉換欄；只讀平台回報，不更動 GTM、廣告出價或帳號事件設定。')
     for project in projects:
         records=[]
         for audit in project.get('event_audits',[]):
@@ -59,6 +59,9 @@ def booking_settings(settings,persist,projects):
             st.dataframe(pd.DataFrame(records),hide_index=True,width='stretch')
         for audit in project.get('event_audits',[]):
             if audit['platform']!='google':continue
+            if audit.get('category')=='BOOK_APPOINTMENT':
+                st.caption(project['name']+'｜'+audit['since']+' — '+audit['until']+'｜預約 '+audit['selected_bookings']+'｜'+('已對帳' if audit['status']=='checked' else audit.get('reason','待對帳')))
+                continue
             pid=audit['plan_id']
             plan=next((p for p in settings.get('projects',[]) if p['id']==pid),None)
             if not plan:continue
@@ -169,7 +172,7 @@ def render_festival_model(settings,store,factory,persist):
             if selected!='all' and selected not in {p['id'] for p in full_projects}: selected='all'
         except AppError as exc: st.error(str(exc));return
         for warning in snapshot.get('source_warnings',[]): st.warning(warning)
-        with st.expander('Google 歷史訂位事件核對與分段設定',expanded=False):
+        with st.expander('Google 預約類別與資料對帳',expanded=False):
             booking_settings(settings,persist,full_projects)
         from mori.investment_ui import render_investment_decision
         render_investment_decision(settings,snapshot,selected,persist)

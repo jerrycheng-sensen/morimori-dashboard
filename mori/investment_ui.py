@@ -1,6 +1,7 @@
 """Decision-first presentation for two-calendar-month festival planning."""
 import copy
 import html
+import json
 from datetime import datetime, date
 from decimal import Decimal
 
@@ -235,7 +236,7 @@ def render_investment_decision(settings,snapshot,selected,persist):
             'config':{'font':'Microsoft JhengHei','background':'transparent','view':{'stroke':None},'axis':{'labelFontSize':16,'titleFontSize':17}}},width='stretch')
     with st.expander('這兩個數字怎麼算？',expanded=False):
         st.write('1. 先把同一檔期的 Meta 與 Google 花費加上各自費用與稅，建立每日公司總支出。')
-        st.write('2. Meta 與 Google 都使用已核對的訂位事件，包含已設定的歷史分段事件。任一平台未核對就暫停答案，不再拿 Meta 單邊成果推估整檔投資。平台合計可能重複歸因，仍不是實際去重訂位。')
+        st.write('2. Meta 使用購買次數，Google 統一使用「預約」類別的轉換數，依專案走期讀取每日成果。任一平台讀取或對帳失敗就說明原因，不再要求手填 Google 舊事件切換日。平台合計可能重複歸因，仍不是實際去重訂位。')
         st.write('3. 用各檔每日支出與上述訂位擬合反應曲線；求出平均 CPA 最低點，以及邊際 CPA 在下降效益區觸及管理門檻的位置。')
         st.write('4. 兩個點直接由曲線求解，不再用歷史日花費的最大值／最小值代替。超出歷史強度就標示外推。')
         st.write('預估使用歷史配置與典型檔期規模，不包含尚未發生的促銷、競價、素材與門店容量變化。$201 是指定的投放管理門檻，不是由本模型重新驗證的財務損益。')
@@ -255,9 +256,14 @@ def render_investment_decision(settings,snapshot,selected,persist):
                 spend=sum((Decimal(c['spend']) for c in components),Decimal(0))
                 bookings=sum((Decimal(c['bookings']) for c in components),Decimal(0))
                 checked=all(c.get('bookings_valid',False) for c in components)
-                rows.append({'檔期':project['name'],'平台':label,'廣告開始':project['ad_start'],'廣告結束':project['ad_end'],
+                window=project.get('platform_windows',{}).get(platform,{'start':project['ad_start'],'end':project['ad_end']})
+                rows.append({'檔期':project['name'],'平台':label,'廣告開始':window['start'],'廣告結束':window['end'],
                              '後台花費':float(spend),'平台訂位':float(bookings),'後台 CPA':float(spend/bookings) if bookings else None,
                              '事件核對':'已核對' if checked else '待核對'})
         if rows:st.dataframe(pd.DataFrame(rows),hide_index=True,width='stretch')
         st.caption('本表為歷史後台實績，未加服務費與稅；上方預算答案為含費用公司支出。兩者用途不同。')
+        st.download_button('下載模型每日資料',json.dumps(json_safe(projects),ensure_ascii=False,indent=2).encode('utf-8'),
+                           'mori-model-daily.json','application/json',on_click='ignore')
+        for check in answer.get('diagnostics',[]):
+            st.caption(str(check.get('name',check.get('id','')))+'｜'+str(check.get('reason','')))
     return answer

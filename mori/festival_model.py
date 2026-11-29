@@ -15,7 +15,7 @@ from mori.project_matching import verified_match, unit_identity
 from mori.festival_integrity import event_audit,bucket,model_segments,automatic_scopes,meta_projects
 
 SNAPSHOT_PATH = 'festival-model.json'
-VERSION = 6
+VERSION = 7
 
 
 def source_signature(settings):
@@ -57,6 +57,8 @@ def collect_projects(settings, factory, now, platforms=None, reports=None):
         segments=[]
         for base in plans:
             account=accounts[base['account_key']]
+            if account['platform']=='google' and hasattr(factory(account),'fetch_booking_model'):
+                account={**account,'google_booking_category':'BOOK_APPOINTMENT'}
             budget += Decimal(str(balance(settings,base['id'],through)['adjusted']))
             start,end=date.fromisoformat(base['start']),min(through,date.fromisoformat(base['end']))
             if start<=end:
@@ -67,7 +69,8 @@ def collect_projects(settings, factory, now, platforms=None, reports=None):
             if start>end: continue
             cache_key=(account['key'],str(start),str(end),str(account.get('google_action_ids')),account.get('meta_action_type'))
             if cache_key not in cache:
-                cache[cache_key]=factory(account).fetch_model(account,start,end)
+                provider=factory(account)
+                cache[cache_key]=(provider.fetch_booking_model(account,start,end) if account.get('google_booking_category')=='BOOK_APPOINTMENT' else provider.fetch_model(account,start,end))
             report=cache[cache_key]
             if not report.get('attribution_detail'):
                 raise AppError('模型缺少廣告／素材群組認列明細。')
@@ -128,7 +131,7 @@ def collect_projects(settings, factory, now, platforms=None, reports=None):
             daily_cost+=plan_daily;authoritative+=plan_authoritative
             plan_audit.append({'plan_id':plan['id'],'platform':account['platform'],'since':str(start),'until':str(end),
                                'daily_cost':str(plan_daily),'whole_cost':str(plan_authoritative),
-                               'difference':str(plan_daily-plan_authoritative),'bookings':str(sum((numeric(r.get('conversion_raw',r.get('conversions'))) for r in matched),Decimal(0))),'event_status':audit['status'],'event':account.get('meta_action_type') if account['platform']=='meta' else account.get('google_action_ids',[])})
+                               'difference':str(plan_daily-plan_authoritative),'bookings':str(sum((numeric(r.get('conversion_raw',r.get('conversions'))) for r in matched),Decimal(0))),'event_status':audit['status'],'event':account.get('meta_action_type') if account['platform']=='meta' else '預約類別（轉換）' if account.get('google_booking_category') else account.get('google_action_ids',[])})
         if not currencies and planned_start>through: continue
         if len(currencies)!=1: raise AppError('同檔期的帳號幣別須一致且完整。')
         first,last = planned_start,min(planned_end,through)
