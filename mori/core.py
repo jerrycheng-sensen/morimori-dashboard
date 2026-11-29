@@ -128,6 +128,8 @@ def validate_settings(data):
     validate_config(data)
     from mori.festival_integrity import validate_timelines
     validate_timelines(data)
+    from mori.investment_model import config as investment_config
+    investment_config(model.get('economics'))
     from mori.invoices import validate_invoices
     validate_invoices(data)
     return data

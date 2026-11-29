@@ -113,6 +113,8 @@ def automatic_scopes(settings,projects,catalogs):
             group_name=canonical_name(groups[p['id']]['name'])
             for unit in p.get('source_units',[]):
                 key=unit['account_key'];platform=unit['platform'];catalog=catalogs.get(key,{})
+                if platform=='meta' and '再行銷' in unit.get('campaign_name','') and str(unit.get('adset_id','')).isdigit():
+                    found['meta'][key].add(str(unit['adset_id']))
                 if catalog.get('error'): continue
                 for row in catalog.get('rows',[]):
                     if platform=='meta':

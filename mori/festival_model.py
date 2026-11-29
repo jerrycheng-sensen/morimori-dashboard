@@ -15,7 +15,7 @@ from mori.project_matching import verified_match, unit_identity
 from mori.festival_integrity import event_audit,bucket,model_segments,automatic_scopes,meta_projects
 
 SNAPSHOT_PATH = 'festival-model.json'
-VERSION = 3
+VERSION = 4
 
 
 def source_signature(settings):
@@ -42,6 +42,7 @@ def numeric(value):
 def collect_projects(settings, factory, now, platforms=None, reports=None):
     """Read complete ad windows regardless of project/plan management status."""
     from mori.budget_ledger import balance
+    from mori.investment_model import baseline_kind
     through = now.astimezone(TAIPEI).date()
     accounts = {a['key']:a for a in settings['accounts']}
     output, cache, ownership = [], reports if reports is not None else {}, {}
@@ -52,7 +53,7 @@ def collect_projects(settings, factory, now, platforms=None, reports=None):
         planned_start = min(date.fromisoformat(p['start']) for p in plans)
         planned_end = max(date.fromisoformat(p['end']) for p in plans)
         authoritative, daily_cost, budget = Decimal(0),Decimal(0),Decimal(0)
-        plan_audit = [];components={};source_units={};integrity=[]
+        plan_audit = [];components={};source_units={};integrity=[];baseline_days={}
         segments=[]
         for base in plans:
             account=accounts[base['account_key']]
@@ -94,6 +95,10 @@ def collect_projects(settings, factory, now, platforms=None, reports=None):
                 component['spend']+=cost;component['bookings']+=bookings
                 daily_component=component['days'].setdefault(str(row['date']),{'spend':Decimal(0),'bookings':Decimal(0)})
                 daily_component['spend']+=cost;daily_component['bookings']+=bookings
+                baseline=baseline_kind(account['platform'],row)
+                if baseline:
+                    item=baseline_days.setdefault((account['platform'],baseline,str(row['date'])),{'spend':Decimal(0),'bookings':Decimal(0)})
+                    item['spend']+=cost;item['bookings']+=bookings
                 source={k:str(row.get(k) or '') for k in ('campaign_id','campaign_name','adset_id','adset_name')}
                 source.update(platform=account['platform'],account_key=account['key'])
                 source_units[(account['key'],source['campaign_id'],source['adset_id'])]=source
@@ -144,6 +149,7 @@ def collect_projects(settings, factory, now, platforms=None, reports=None):
                        'platform_windows':{platform:{'start':min(p['start'] for p in plans if accounts[p['account_key']]['platform']==platform),'end':max(p['end'] for p in plans if accounts[p['account_key']]['platform']==platform)} for platform in {accounts[p['account_key']]['platform'] for p in plans}},
                        'rows':rows,'audit':plan_audit,'event_audits':integrity,'bookings_valid':all(a['status']=='checked' for a in integrity),
                        'source_units':list(source_units.values()),
+                       'baseline_components':[{'platform':platform,'kind':kind,'rows':[{'date':day,'spend':str(v['spend']),'bookings':str(v['bookings'])} for (plat,k,day),v in sorted(baseline_days.items()) if plat==platform and k==kind]} for platform,kind in sorted({(plat,k) for plat,k,day in baseline_days})],
                        'components':[{**{k:v for k,v in c.items() if k not in ('days','spend','bookings')},'spend':str(c['spend']),'bookings':str(c['bookings']),
                            'rows':[{'date':day,'spend':str(v['spend']),'bookings':str(v['bookings'])} for day,v in sorted(c['days'].items())]} for c in components.values()]})
     if len({p['currency'] for p in output})!=1:
@@ -329,6 +335,14 @@ def refresh_snapshot(store, settings, factory, now=None, force=False):
         capacities=collect_capacity_sources(settings,factory,now,scopes=scopes)
         snapshot={'version':VERSION,'source_signature':signature,'updated_at':now.isoformat(),
                   'success_date':today,'mature_through':str(through),'projects':projects,'model_projects':model_projects,'analysis_platform':'meta','fit':fit,'models':models,'capacities':capacities,'source_catalogs':catalogs,'automatic_sources':scopes,'source_warnings':source_warnings,'last_error':None}
+        from mori.investment_model import investment_snapshot,history_record,json_safe,two_month_window
+        horizon=two_month_window(now.astimezone(TAIPEI).date())[2]
+        investment=investment_snapshot(projects,through,horizon,settings.get('festival_model',{}).get('economics'),now.astimezone(TAIPEI).date())
+        snapshot['investment']=json_safe(investment)
+        record=history_record(investment,now.isoformat())
+        # Preserve daily provenance privately. Repeated same-day/config refreshes replace that day's record.
+        history=[r for r in previous.get('investment_history',[]) if not (r['at'][:10]==record['at'][:10] and r.get('config_hash')==record['config_hash'])]
+        snapshot['investment_history']=(history+[record])[-120:]
     except Exception as exc:
         reason=str(exc) if isinstance(exc,AppError) else '模型資料格式或運算尚未完成，保留上次成功結果，請核對來源後重試。'
         snapshot={**previous,'last_attempt':now.isoformat(),'last_error':reason}
