@@ -226,7 +226,7 @@ body [role="tooltip"],body [role="listbox"],body [role="option"],body [data-base
 
 /* Performance workspace .67: compact controls, strong hierarchy, visual results. */
 [data-testid="stAppViewContainer"]:has(.st-key-overview_query){background:#f5f6f3!important;background-image:none!important;}
-[data-testid="stMain"]:has(.st-key-overview_query) [data-testid="stMainBlockContainer"]{max-width:1560px;padding-top:1.4rem!important;}
+[data-testid="stMain"]:has(.st-key-overview_query) [data-testid="stMainBlockContainer"]{max-width:1560px;padding-top:3.2rem!important;}
 [data-testid="stAppViewContainer"]:has(.st-key-overview_query) .mori-page-header{padding:8px 0 16px!important;margin:0!important;}
 [data-testid="stAppViewContainer"]:has(.st-key-overview_query) .mori-page-header h1{font-size:34px!important;letter-spacing:-.035em!important;}
 [data-testid="stAppViewContainer"]:has(.st-key-overview_query) .mori-page-header p{margin:6px 0 0!important;font-size:18px!important;color:#596b62!important;}

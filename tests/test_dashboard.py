@@ -98,9 +98,11 @@ render_report(st.session_state.view,['m','g'],('2026-11-16','2026-11-16'),st.ses
                                  'period':('2026-11-16','2026-11-16'),'at':'2026-11-17T09:00:00+08:00'}
     app.run()
     assert not app.exception
-    cards = [m.value for m in app.markdown if '<article class="mori-overview-card' in m.value]
+    import re
+    body = ''.join(m.proto.body for m in app.get('html') if 'mori-stat-grid' in m.proto.body)
+    cards = re.findall(r'<article class="mori-overview-card[^\"]*">.*?</article>', body)
     assert len(cards)==4
-    assert '廣告投入' in cards[0] and '$120' not in cards[0]
+    assert '廣告總投入' in cards[0] and '$120' not in cards[0]
     assert 'Meta 訂位' in cards[1] and '>2<' in cards[1]
-    assert 'Google Ads 訂位' in cards[2] and '未取得' in cards[2]
-    assert any('資料未完整' in m.value or '尚未完整' in m.value for m in app.warning)
+    assert 'Google Ads 訂位' in cards[2] and '—' in cards[2] and '>0<' not in cards[2]
+    assert any('資料未完整' in m.value or '尚未完整' in m.value for m in app.error)

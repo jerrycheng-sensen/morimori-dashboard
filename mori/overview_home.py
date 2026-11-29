@@ -15,14 +15,14 @@ from mori.overview_presenter import kpi, allocation, platform_card, effect_card,
 from mori.money_display import money_text
 
 
-def trend_chart(frame, cfg, cash):
+def trend_chart(frame, cfg, cash, suffix=''):
     from mori.dashboard import chart_spec
     choices = {'spend': '花費', 'bookings': '訂位', 'cpa': 'CPA', 'impressions': '曝光',
                'clicks': '點擊', 'cpc': 'CPC', 'ctr': 'CTR', 'cpm': 'CPM',
                'landing': 'Meta 頁面瀏覽', 'engagement': 'Meta 貼文互動'}
     columns = st.columns([2, 1], vertical_alignment='center')
     columns[0].markdown('### 投放成效趨勢')
-    field = columns[1].selectbox('趨勢指標', list(choices), format_func=choices.get, key='overview_trend_metric', label_visibility='collapsed')
+    field = columns[1].selectbox('趨勢指標', list(choices), format_func=choices.get, key='overview_trend_metric'+suffix, label_visibility='collapsed')
     values = []
     for (platform, day), part in frame.groupby(['platform', 'date']):
         value = metrics(part, cash, cfg)[field]
@@ -170,7 +170,7 @@ def render_workspace(view, keys, period, settings, names, account_by_key):
         st.html('<div class="mori-stat-grid">'+''.join(cards)+'</div>')
         left,right = st.columns([2.1,1],gap='medium')
         with left, st.container(key='overview_visual_trend_'+str(currency)):
-            trend_chart(values, cfg, cash)
+            trend_chart(values, cfg, cash, '_'+str(currency) if shown.currency.nunique()>1 else '')
         with right:
             st.html(allocation(None if missing['meta'] else data['meta']['spend'], None if missing['google'] else data['google']['spend'],
                                budget=budget, spend=raw if not incomplete else None, period_complete=complete_period))
@@ -202,11 +202,12 @@ def render_workspace(view, keys, period, settings, names, account_by_key):
             st.markdown('### '+('Meta · 四大核心效益' if p=='meta' else 'Google · 搜尋與 PMAX'))
             render_effects(values,p,view['reports'],view['period'],cash,cfg)
             with st.expander(label+' 完整指標與廣告明細'):
+                scope_key = p + ('_'+str(currency) if shown.currency.nunique()>1 else '')
                 types=sorted({activity_type(r) for r in part.to_dict('records')})
-                chosen=st.radio(label+' 深入查看',['全部',*types],horizontal=True,key='overview_type_'+p)
+                chosen=st.radio(label+' 深入查看',['全部',*types],horizontal=True,key='overview_type_'+scope_key)
                 detail=part if chosen=='全部' else part.loc[[activity_type(r)==chosen for r in part.to_dict('records')]]
                 purposes=sorted({strategy(r) for r in detail.to_dict('records')})
-                purpose=st.selectbox('投放用途',['全部',*purposes],key='overview_strategy_'+p)
+                purpose=st.selectbox('投放用途',['全部',*purposes],key='overview_strategy_'+scope_key)
                 if purpose!='全部':
                     detail=detail.loc[[strategy(r)==purpose for r in detail.to_dict('records')]]
                 if p=='google':
@@ -215,7 +216,7 @@ def render_workspace(view, keys, period, settings, names, account_by_key):
                     with st.expander('每日搜尋曝光占比'):
                         metric_table(campaign_shares(detail,view['reports']))
                     st.caption('PMAX 預算流失占比不適用。部分廣告／素材群組不借用整個活動的占比。')
-                render_detail(detail,cash,cfg,p,view['reports'],view['period'])
+                render_detail(detail,cash,cfg,scope_key,view['reports'],view['period'])
     st.markdown('## 基本需求承接')
     basis_period=view['period']
     if group:
