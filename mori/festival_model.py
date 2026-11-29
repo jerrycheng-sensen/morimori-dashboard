@@ -378,6 +378,13 @@ def main():
         credentials=resolve_credentials(credentials_from_env(),store,os.environ.get('CREDENTIALS_KEY',''))
         result=refresh_snapshot(store,settings,lambda a:provider_for(a,credentials))
         print('Festival model status:', 'retained-last-result' if result.get('last_error') else result.get('fit',{}).get('status','unavailable'))
+        decision=result.get('owner_decision',{})
+        # Operational readiness only; business amounts/credentials stay private.
+        print('Budget decision status:', decision.get('status','unavailable'),
+              'ceiling-ready='+str(bool(decision.get('ceiling'))),
+              'sweet-ready='+str(bool(decision.get('sweet'))))
+        if decision.get('reason'):
+            print('Budget decision diagnostic:',decision['reason'])
         return 1 if result.get('last_error') else 0
     except Exception:
         print('Festival model update failed; inspect private snapshot and application settings.')
