@@ -15,7 +15,7 @@ from mori.project_matching import verified_match, unit_identity
 from mori.festival_integrity import event_audit,bucket,model_segments,automatic_scopes,meta_projects
 
 SNAPSHOT_PATH = 'festival-model.json'
-VERSION = 4
+VERSION = 5
 
 
 def source_signature(settings):
@@ -343,6 +343,15 @@ def refresh_snapshot(store, settings, factory, now=None, force=False):
         # Preserve daily provenance privately. Repeated same-day/config refreshes replace that day's record.
         history=[r for r in previous.get('investment_history',[]) if not (r['at'][:10]==record['at'][:10] and r.get('config_hash')==record['config_hash'])]
         snapshot['investment_history']=(history+[record])[-120:]
+        from mori.owner_decision import owner_answers
+        accounts={a['key']:a for a in settings['accounts']}
+        expected={p['id']:{accounts[plan['account_key']]['platform'] for plan in settings['projects'] if plan.get('group_id')==p['id']} for p in projects}
+        answers=owner_answers(projects,through,horizon,settings.get('festival_model',{}).get('economics'),expected)
+        snapshot['owner_decision']=json_safe({k:v for k,v in answers.items() if k not in ('curve','fit')})
+        owner_record={'at':now.isoformat(),'through':str(through),'days':horizon,'status':answers['status'],
+                      'ceiling':answers.get('ceiling'),'sweet':answers.get('sweet')}
+        old=[r for r in previous.get('owner_decision_history',[]) if r['at'][:10]!=owner_record['at'][:10]]
+        snapshot['owner_decision_history']=(old+[owner_record])[-120:]
     except Exception as exc:
         reason=str(exc) if isinstance(exc,AppError) else '模型資料格式或運算尚未完成，保留上次成功結果，請核對來源後重試。'
         snapshot={**previous,'last_attempt':now.isoformat(),'last_error':reason}

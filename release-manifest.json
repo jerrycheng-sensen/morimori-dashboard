@@ -88,6 +88,8 @@
     "assets/workspace.css",
     "mori/investment_model.py",
     "mori/investment_ui.py",
-    "tests/test_investment_model.py"
+    "tests/test_investment_model.py",
+    "mori/owner_decision.py",
+    "tests/test_owner_decision.py"
   ]
 }

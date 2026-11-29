@@ -57,8 +57,8 @@ def economic_controls(settings,persist):
     return cfg
 
 
-def render_investment_decision(settings,snapshot,selected,persist):
-    cfg=economic_controls(settings,persist);econ=unit_economics(cfg)
+def render_investment_details(settings,snapshot,selected,persist):
+    cfg=config(settings.get('festival_model',{}).get('economics'));econ=unit_economics(cfg)
     today=datetime.now(TAIPEI).date()
     start=st.date_input('兩個月情境的開始日期',value=today,key='investment_start')
     begin,end,days=two_month_window(start)
@@ -170,3 +170,71 @@ def render_investment_decision(settings,snapshot,selected,persist):
         history=snapshot.get('investment_history',[])
         if history: st.dataframe(pd.DataFrame(history),hide_index=True,width='stretch')
     return result
+
+
+@st.cache_data(ttl=3600,show_spinner=False)
+def _owner_view(projects,through,days,cfg,expected):
+    from mori.owner_decision import owner_answers
+    return owner_answers(projects,through,days,cfg,expected)
+
+
+def render_investment_decision(settings,snapshot,selected,persist):
+    with st.expander('模型假設與費用口徑',expanded=False):
+        cfg=economic_controls(settings,persist)
+        st.caption('兩個核心金額皆採公司總支出，含 Meta 儲值費與雙平台稅額；不是只看後台花費。')
+    today=datetime.now(TAIPEI).date()
+    begin=st.date_input('檔期開始日期',value=today,key='owner_flight_start')
+    begin,end,days=two_month_window(begin)
+    st.caption(f'本次推估：{begin:%Y/%m/%d} — {end:%Y/%m/%d}，共 {days} 天；採目前資料所對應的投放配置。')
+    projects=[p for p in snapshot.get('projects',[]) if selected=='all' or p['id']==selected]
+    accounts={a['key']:a for a in settings.get('accounts',[])}
+    expected={p['id']:tuple(sorted(set(accounts[plan['account_key']]['platform'] for plan in settings.get('projects',[]) if plan.get('group_id')==p['id'] and plan.get('account_key') in accounts))) for p in projects}
+    with st.spinner('正在計算全檔預算上限與最低 CPA 對應預算…'):
+        answer=_owner_view(projects,snapshot.get('mature_through',str(today)),days,cfg,expected)
+    st.markdown(section_heading('這一檔，要給多少廣告預算？','先看兩個答案，再決定投放預算。'),unsafe_allow_html=True)
+    left,right=st.columns(2)
+    cap=answer.get('ceiling');sweet=answer.get('sweet')
+    def shown(point,upper=False):
+        if not point:return None
+        amount=point['budget'];unit=1000 if amount>=10000 else 1
+        return Decimal(int(amount//unit)*unit if upper else round(amount/unit)*unit)
+    cap_note=('預估邊際 CPA 觸及 $'+cfg['reference_cpa']+'；再加碼會跨過此管理門檻。') if cap else answer.get('ceiling_reason',answer.get('reason','資料尚未足以計算門檻交點。'))
+    sweet_note=('預估最低平均 CPA：'+money_text(sweet['average_cpa'],platform='google')+'；這是取得訂位最省成本的投入。') if sweet else answer.get('sweet_reason',answer.get('reason','尚未找到平均 CPA 的內部最低點。'))
+    left.markdown(insight_card('一檔最高可投入預算',shown(cap,True),cap_note,focus=True,empty='尚未算出上限',tag='模型外推' if cap and cap['extrapolated'] else '模型推估',platform='meta'),unsafe_allow_html=True)
+    right.markdown(insight_card('CPA 最低時的檔期預算',shown(sweet),sweet_note,empty='尚未找到甜蜜點',tag='模型外推' if sweet and sweet['extrapolated'] else '模型推估',platform='meta'),unsafe_allow_html=True)
+    st.caption('金額以千元呈現，上限向下取整。最高投入採「再加碼的邊際 CPA 觸及 $'+cfg['reference_cpa']+'」；不是把整檔累積利潤花光才停止。')
+    if cap and sweet:
+        st.success('預算決策：想用最低成本取得訂位，看右邊；願意承擔成本上升來爭取更多訂位，再評估往左邊的上限增加。')
+    elif not sweet and answer.get('status')=='estimated':
+        st.info('目前曲線未找到一個有限、正值的 CPA 最低點。我不會拿歷史最低投放額或零預算冒充甜蜜點；左邊若有金額，也不代表右邊已經算出。')
+    if cap and cap['extrapolated']:
+        st.warning('上限是超出歷史投放強度的模型外推，尚未實投驗證。需分段加碼確認，不代表可以一次投到該金額且保證不虧。')
+    elif sweet and sweet['extrapolated']:
+        st.warning('甜蜜點位於歷史投放強度之外，屬模型外推，尚未實投驗證。')
+    st.caption(answer.get('booking_basis',''))
+    points=answer.get('curve',[])
+    if points:
+        rows=[]
+        for point in points:
+            for field,label in [('average_cpa','整檔平均 CPA'),('marginal_cpa','再加碼的邊際 CPA')]:
+                rows.append({'檔期總支出':point['budget'],'CPA':point[field],'指標':label,'範圍':'模型外推' if point['extrapolated'] else '歷史投放範圍'})
+        st.vega_lite_chart(pd.DataFrame(rows),{'height':320,'layer':[
+            {'mark':{'type':'line','strokeWidth':2.5},'encoding':{'x':{'field':'檔期總支出','type':'quantitative','axis':{'format':'$,.0f'}},'y':{'field':'CPA','type':'quantitative'},'color':{'field':'指標','scale':{'range':['#17421e','#a48652']}},'strokeDash':{'field':'範圍','scale':{'domain':['歷史投放範圍','模型外推'],'range':[[1,0],[5,4]]}},'tooltip':[{'field':'檔期總支出','format':'$,.0f'},{'field':'CPA','format':'$,.2f'},{'field':'指標'},{'field':'範圍'}]}},
+            {'data':{'values':[{'門檻':float(cfg['reference_cpa'])}]},'mark':{'type':'rule','color':'#9f604c','strokeDash':[3,3]},'encoding':{'y':{'field':'門檻','type':'quantitative'}}}],
+            'config':{'font':'Microsoft JhengHei','background':'transparent','view':{'stroke':None},'axis':{'labelFontSize':16,'titleFontSize':17}}},width='stretch')
+    with st.expander('這兩個數字怎麼算？',expanded=False):
+        st.write('1. 先把同一檔期的 Meta 與 Google 花費加上各自費用與稅，建立每日公司總支出。')
+        st.write('2. 沿用你先前確認的 Meta 購買事件作保守訂位標準；Google 成本完整計入，未核對的 Google 訂位不另外加進成果。這是全檔成本情境，不是 Meta CPA。')
+        st.write('3. 用各檔每日支出與上述訂位擬合反應曲線；求出平均 CPA 最低點，以及邊際 CPA 在下降效益區觸及管理門檻的位置。')
+        st.write('4. 兩個點直接由曲線求解，不再用歷史日花費的最大值／最小值代替。超出歷史強度就標示外推。')
+        st.write('預估使用歷史配置與典型檔期規模，不包含尚未發生的促銷、競價、素材與門店容量變化。$201 是指定的投放管理門檻，不是由本模型重新驗證的財務損益。')
+        if answer.get('observed_budget_range'):
+            a,b=answer['observed_budget_range'];st.caption('目前歷史投放範圍換算本次走期：'+money_text(a)+' — '+money_text(b))
+        if answer.get('reason'):st.warning(answer['reason'])
+        sensitivity=answer.get('flight_sensitivity',{})
+        for key,label in [('ceiling','預算上限'),('sweet','CPA 甜蜜點預算')]:
+            if sensitivity.get(key):
+                a,b=sensitivity[key];st.caption(label+'的逐檔模型差異：'+money_text(a)+' — '+money_text(b)+'；這是歷史檔期差異，不是信賴區間。')
+    with st.expander('平台、承接來源與舊版計算明細',expanded=False):
+        render_investment_details(settings,snapshot,selected,persist)
+    return answer

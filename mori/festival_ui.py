@@ -119,7 +119,8 @@ def render_festival_model(settings,store,factory,persist):
             selected=choose.selectbox('模型範圍',valid,format_func=lambda k:'全部檔期投資模型' if k=='all' else next(p['name'] for p in old_projects if p['id']==k),key='festival_reference')
             default_days=round(statistics.median(p['duration_days'] for p in old_projects)) if old_projects else 60
             if selected!='all': default_days=next(p['duration_days'] for p in old_projects if p['id']==selected)
-            days=int(horizon.number_input('進階歷史曲線天數',min_value=1,max_value=365,value=max(1,min(365,default_days)),key='festival_days_'+selected))
+            with horizon.popover('進階曲線設定',width='stretch'):
+                days=int(st.number_input('進階歷史曲線天數',min_value=1,max_value=365,value=max(1,min(365,default_days)),key='festival_days_'+selected))
             with source: model_settings(settings,persist,selected,snapshot,factory)
             refresh=update.button('更新模型',key='festival_refresh',type='primary',icon=':material/refresh:',width='stretch')
         try:
