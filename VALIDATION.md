@@ -191,3 +191,12 @@ Google 第一版僅提供行銷活動層級規則；未移植 Manus AI 聊天與
 - Default trends show spend and bookings on separate, date-aligned charts. Native stretch sizing applies to each chart; historical average rules are pale, dashed and labelled. All existing single-metric options remain.
 - Four compact composition panels show platform spend, platform bookings, Meta objective bookings and Google channel bookings. Unclassified categories and fractional Google conversions are retained. Incomplete data suppresses proportions.
 - Automated checks cover composition reconciliation, missing values, chart grammar, native page navigation and animation lifecycle. Desktop/mobile visual inspection is pending because the current computer-use connection is unavailable; do not claim a live visual acceptance.
+
+
+## 2026.11.30.72 — readable metrics, platform splits and full-height workspace
+- The four hero values use larger typography. Booking counts and CPA in overview summary cards use decimal ROUND_HALF_UP, retaining raw precision for percentages, estimates and exports.
+- Each hero includes a platform-share ring plus platform amounts and percentages. Revenue/profit splits use each platform's existing financial scenario, labelled attribution estimates. Negative profit remains a signed amount and suppresses the misleading pie.
+- Composition panels use two columns, 260px rings and larger labels, values and percentages; narrow widths stack. Hero columns respond to the available workspace width.
+- The main workspace is an auto-height, non-shrinking flex item. Its surface expands with all content instead of shrinking to a viewport while children overflow.
+- Tests verify all four hero rings, raw Google conversion precision, integer display, original revenue/profit calculations, unknown/negative compositions and unchanged loaded snapshots.
+- Live visual inspection remains pending: the current computer-use connection reports that its native pipe is unavailable. The automated checks are not a substitute for browser visual acceptance.

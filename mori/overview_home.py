@@ -11,7 +11,7 @@ from mori.core import TAIPEI
 from mori.overview_data import (metrics, divide, known_sum, activity_type, strategy,
     project_groups, project_slice, adjusted_budget, ownership_audit, reach_for)
 from mori.overview_tables import basic_demand_rows, performance_rows, campaign_shares, budget_settings, numeric, result_metric
-from mori.overview_presenter import kpi, allocation, compositions, platform_card, effect_card, basic_card, number, money, outcome_card
+from mori.overview_presenter import kpi, allocation, compositions, platform_card, effect_card, basic_card, number, money, outcome_card, whole, whole_cash
 from mori.money_display import money_text
 
 
@@ -111,8 +111,8 @@ def render_effects(frame,platform,reports,period,cash,cfg):
             return '占平台 '+number(pct,1)+'%' if pct is not None else '平台占比未取得'
         items=[('花費',money_text(m['spend'],platform),share('spend')),
                ('曝光次數',number(m['impressions']),share('impressions')),
-               ('訂位',number(m['bookings'],2),share('bookings')),
-               ('訂位 CPA',money_text(m['cpa']),'每筆訂位成本'),
+               ('訂位',whole(m['bookings']),share('bookings')),
+               ('訂位 CPA',whole_cash(m['cpa']),'每筆訂位成本'),
                ('連結點擊' if platform=='meta' else '點擊',number(m['clicks']),share('clicks')),
                ('CPC',money_text(m['cpc']),''),('CTR',number(None if m['ctr'] is None else m['ctr']*100,2)+'%' if m['ctr'] is not None else '—',''),
                ('CPM',money_text(m['cpm']),'每千次曝光成本')]
@@ -237,12 +237,17 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
         margin_note='／'.join(sorted({number(Decimal(c['margin'])*100,2)+'%' for c in configs}))
         profit_note=('廣告前利潤率 ' if bases=={'before_ads'} else '淨利率 ')+margin_note
         profit_note+='\n完整廣告成本 '+money_text(f['full_cost'])
-        spend_rows=[(p,label,money_text(None if missing[p] else raw_data[p]['spend'],p),'') for p,label in [('meta','Meta'),('google','Google Ads')]]
-        booking_rows=[(p,label,number(None if missing[p] else raw_data[p]['bookings'],2),'CPA '+money_text(None if missing[p] else raw_data[p]['cpa'],'google')) for p,label in [('meta','Meta'),('google','Google Ads')]]
-        cards=[kpi('廣告花費',None if incomplete else raw,'',monetary=True,rows=spend_rows),
-               kpi('廣告訂位',None if incomplete else f['bookings'],'',rows=booking_rows),
-               kpi('預估營收',None if incomplete else f['revenue'],revenue_note,monetary=True,integer=True),
-               kpi('預估淨利',None if incomplete else f['profit'],profit_note,monetary=True,integer=True)]
+        platforms=[('meta','Meta','#0866FF'),('google','Google Ads','#D99A00')]
+        def split(field):
+            return [(label,None if missing[p] else (raw_data[p][field] if field in ('spend','bookings') else finance['platforms'][p][field]),color) for p,label,color in platforms]
+        spend_rows=[(p,label,money_text(None if missing[p] else raw_data[p]['spend'],p),'') for p,label,_ in platforms]
+        booking_rows=[(p,label,whole(None if missing[p] else raw_data[p]['bookings']),'CPA '+whole_cash(None if missing[p] else raw_data[p]['cpa'])) for p,label,_ in platforms]
+        def finance_rows(field):
+            return [(p,label,whole_cash(None if missing[p] else finance['platforms'][p][field]),'歸因試算') for p,label,_ in platforms]
+        cards=[kpi('廣告花費',None if incomplete else raw,'',monetary=True,rows=spend_rows,split=split('spend')),
+               kpi('廣告訂位',None if incomplete else f['bookings'],'',integer=True,rows=booking_rows,split=split('bookings')),
+               kpi('預估營收',None if incomplete else f['revenue'],revenue_note,monetary=True,integer=True,rows=finance_rows('revenue'),split=split('revenue')),
+               kpi('預估淨利',None if incomplete else f['profit'],profit_note,monetary=True,integer=True,rows=finance_rows('profit'),split=split('profit'))]
         st.html('<div class="mori-stat-grid">'+''.join(cards)+'</div>')
         if currency==sorted(shown.currency.unique())[0]:
             from mori.overview_finance_ui import render_finance_settings
@@ -258,7 +263,7 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
             st.write('完整廣告成本＝後台花費＋服務費＋稅；稅以花費加服務費計算。')
             st.write('Meta 服務費 '+money_text(finance['platforms']['meta']['fee'])+'；Google 服務費 '+money_text(finance['platforms']['google']['fee'])+'；稅合計 '+money_text(f['tax']))
             st.caption('平台可能重複認列同一筆訂位，也不代表所有訂位都是廣告新增；此處不是公司實際營收或淨利。')
-        st.caption('花費與 CPA 為後台未稅金額。廣告訂位為雙平台歸因合計，可能重複；營收與淨利為情境試算，非實際財務成果。')
+        st.caption('訂位組數與 CPA 四捨五入顯示；占比及營收、淨利仍以未四捨五入資料計算。花費為後台未稅金額；雙平台訂位可能重複歸因，營收與淨利占比均為歸因試算，非實際財務分帳。')
         trend_chart(values,cfg,False,'_'+str(currency) if shown.currency.nunique()>1 else '',finance=finance,benchmarks=view.get('benchmarks'),settings=settings,reports=view['reports'],period=view['period'])
         st.html(compositions(values,missing,budget=budget,spend=raw if not incomplete else None,period_complete=complete_period))
     st.caption('訂位為各平台回報，兩平台可能重複歸因。')
@@ -345,3 +350,4 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
                     '花費口徑':'含費用及稅' if cash else '後台未稅','訂位口徑':'平台回報，未去重'}]).to_excel(writer,index=False,sheet_name='查詢口徑')
             cached=(export_key,buffer.getvalue());st.session_state.overview_excel_export=cached
         st.download_button('下載 Excel 報表',cached[1],'mori-ad-report.xlsx',on_click='ignore')
+
