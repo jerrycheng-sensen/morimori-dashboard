@@ -4,7 +4,7 @@ export default function({parentElement,data}) {
   const KEY=Symbol.for('mori.interface.motion.v1');
   const state=doc[KEY] || (doc[KEY]={seen:new WeakSet(),page:null,replay:0,introActive:false});
   if(state.dispose)state.dispose();
-  const timers=new Set(),animations=new Set();let stopped=false,observer,intersection;
+  const timers=new Set(),animations=new Set(),pending=new Map();let stopped=false,observer,intersection;
   const later=(fn,ms)=>{const id=setTimeout(()=>{timers.delete(id);if(!stopped)fn();},ms);timers.add(id);return id;};
   const animate=(node,frames,options)=>{
     if(!node || reduced || !node.animate)return null;
@@ -28,6 +28,13 @@ export default function({parentElement,data}) {
     root.classList.remove('mori-intro-active');state.introActive=false;
     glyph.style.opacity='0';
     const mark=target();if(mark)mark.classList.remove('mori-mark-in-flight');
+    const waiting=[...pending];pending.clear();
+    waiting.forEach(([node,opacity])=>{node.style.opacity=opacity;});
+    if(!stopped && !reduced)waiting.forEach(([node],index)=>{
+      if(!node.isConnected)return;
+      const bounds=node.getBoundingClientRect();
+      if(bounds.top<innerHeight && bounds.bottom>0)reveal(node,index);else intersection?.observe(node);
+    });
     if(previousFocus?.isConnected && typeof previousFocus.focus==='function')previousFocus.focus({preventScroll:true});
   }
   const onCancel=event=>{event.preventDefault();finishIntro();};
@@ -42,8 +49,10 @@ export default function({parentElement,data}) {
     try{
       // This timeout is armed before animations so a failure cannot trap the UI.
       later(finishIntro,3600);
-      if(typeof dialog.showModal!=='function')return;
+      if(typeof dialog.showModal!=='function'){finishIntro();return;}
       dialog.showModal();state.introActive=true;root.classList.add('mori-intro-active');
+      const current=doc.querySelector('[data-testid="stAppViewContainer"]');
+      current?.querySelectorAll(CARD).forEach(node=>{state.seen.delete(node);reveal(node);});
       const back=parentElement.querySelector('.intro-backdrop');
       const stage=parentElement.querySelector('.intro-stage');
       const meta=[...parentElement.querySelectorAll('.intro-overline,#intro-title,#intro-description,.intro-progress,.intro-edition')];
@@ -76,6 +85,7 @@ export default function({parentElement,data}) {
   };
   const CARD='.mori-stat,.mori-platform-card,.mori-outcome-card,.mori-insight,.mori-history-card,.mori-basic-card,.mori-money-metric,[data-testid="stMetric"],[data-testid="stForm"],[data-testid="stDataFrame"],[data-testid="stVegaLiteChart"]';
   function reveal(node,index=0){
+    if(state.introActive){if(!pending.has(node))pending.set(node,node.style.opacity || '');node.style.opacity='0';return;}
     if(state.seen.has(node))return;state.seen.add(node);
     const chart=node.matches('[data-testid="stVegaLiteChart"]');
     animate(node,chart?[{opacity:.35,clipPath:'inset(0 98% 0 0)'},{opacity:1,clipPath:'inset(0 0 0 0)'}]:[{opacity:.15,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:chart?640:440,delay:Math.min(index,4)*55});

@@ -27,7 +27,7 @@ function fixture({seen=false,reduced=false,enabled=true}={}) {
   const wordmark=element({left:400,top:300,width:430,height:123,bottom:423,right:830});
   const nodes={'#mori-intro':dialog,'#intro-glyph':element(),'#intro-wordmark':wordmark,'#intro-skip':element(),'.intro-backdrop':element(),'.intro-stage':element(),'.intro-atmosphere':element(),'.intro-progress i':element()};
   const meta=[element(),element(),element()];
-  const app=element();
+  const app=element(),card=element();app.querySelectorAll=()=>[card];
   const doc={documentElement:root,activeElement:focus,hidden:false,
     querySelector:selector=>({'#mori-brand-target':target,'[data-testid="stMain"]':main,'[data-testid="stAppViewContainer"]':app,'.mori-page-header':element()})[selector],
     addEventListener:(event,cb)=>events.set(event,cb),removeEventListener:event=>events.delete(event)};
@@ -36,7 +36,7 @@ function fixture({seen=false,reduced=false,enabled=true}={}) {
   globalThis.IntersectionObserver=class{observe(){}unobserve(){}disconnect(){}};
   const data={page:'數據總覽|廣告成效',enabled,reduced:false,replay:0,logo:'data:logo',glyph:'data:glyph'};
   async function advance(ms){const end=now+ms;while(true){const due=[...tasks].filter(([,v])=>v.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!due)break;now=due[1].at;tasks.delete(due[0]);due[1].cb();await Promise.resolve();}now=end;await Promise.resolve();}
-  return {render:()=>render({parentElement:parent,data}),advance,data,dialog,nodes,doc,target,focus,root,media,effects,tasks,events,storage};
+  return {card,render:()=>render({parentElement:parent,data}),advance,data,dialog,nodes,doc,target,focus,root,media,effects,tasks,events,storage};
 }
 
 test('intro isolates original glyph, lands once, and restores UI without later focus stealing',async()=>{
@@ -75,4 +75,12 @@ test('OS reduced motion and disabled intro remain usable, including live prefere
 test('cleanup closes the modal and disconnects every scheduled phase',async()=>{
   const f=fixture();const dispose=f.render();await f.advance(120);dispose();await f.advance(6000);
   assert.equal(f.dialog.open,false);assert.equal(f.tasks.size,0);assert.equal(f.root.classList.contains('mori-intro-active'),false);
+});
+
+
+test('cards are revealed after logo completion and restored when skipped or disposed',async()=>{
+  const f=fixture();const dispose=f.render();await f.advance(110);assert.equal(f.card.style.opacity,'0');
+  f.nodes['#intro-skip'].onclick();assert.equal(f.card.style.opacity,'');
+  f.data.replay=1;const next=f.render();await f.advance(110);assert.equal(f.card.style.opacity,'0');
+  next();assert.equal(f.card.style.opacity,'');assert.equal(f.dialog.open,false);dispose();
 });
