@@ -11,65 +11,86 @@ from mori.core import TAIPEI
 from mori.overview_data import (metrics, divide, known_sum, activity_type, strategy,
     project_groups, project_slice, adjusted_budget, ownership_audit, reach_for)
 from mori.overview_tables import basic_demand_rows, performance_rows, campaign_shares, budget_settings, numeric, result_metric
-from mori.overview_presenter import kpi, allocation, platform_card, effect_card, basic_card, number, money, outcome_card
+from mori.overview_presenter import kpi, allocation, compositions, platform_card, effect_card, basic_card, number, money, outcome_card
 from mori.money_display import money_text
 
 
 def trend_chart(frame,cfg,cash,suffix='',finance=None,benchmarks=None,settings=None,reports=None,period=None):
+    from copy import deepcopy
     from mori.dashboard import chart_spec
-    choices={'spend':'廣告花費','bookings':'廣告訂位','revenue':'預估營收','profit':'預估淨利',
+    from mori.overview_benchmarks import benchmark_values
+    from mori.overview_loading import daily_reach_for
+    choices={'overview':'花費與訂位 · 同時看','spend':'廣告花費','bookings':'廣告訂位','revenue':'預估營收','profit':'預估淨利',
              'cpa':'CPA','impressions':'曝光','clicks':'點擊','cpc':'CPC','ctr':'CTR','cpm':'CPM',
              'landing':'Meta 頁面瀏覽','engagement':'Meta 貼文互動','outbound_clicks':'Meta 連外點擊','outbound_ctr':'Meta 連外 CTR','outbound_cpc':'Meta 連外 CPC','all_clicks':'Meta 所有點擊','all_cpc':'Meta 所有 CPC','video':'Meta 影片 ThruPlay','reach':'Meta 每日觸及','frequency':'Meta 每日頻率'}
-    columns=st.columns([2,1],vertical_alignment='center')
-    columns[0].markdown('### 投放成效趨勢')
-    field=columns[1].selectbox('趨勢指標',list(choices),format_func=choices.get,key='overview_trend_metric'+suffix,label_visibility='collapsed')
-    from mori.overview_loading import daily_reach_for
     daily_reach=daily_reach_for(frame[frame.platform=='meta'],reports or [],period) if period else None
-    values=[]
-    for (platform,day),part in frame.groupby(['platform','date']):
-        if field in ('revenue','profit'):
-            rows=[r[field] for r in (finance or {}).get('rows',[]) if r['platform']==platform and r['date']==str(day)]
-            value=None if not rows or any(v is None for v in rows) else sum(rows)
-        elif field in ('reach','frequency'):
-            reach=None if platform!='meta' or daily_reach is None else daily_reach.get(str(day))
-            value=reach if field=='reach' else divide(metrics(part)['impressions'],reach)
-        else:
-            value=known_sum(part,'video_thruplays') if field=='video' else metrics(part,False,cfg)[field]
-        values.append({'date':str(day),'value':float(value) if value is not None else None,'平台':'Meta' if platform=='meta' else 'Google Ads'})
-    if field=='profit' and all(v['value'] is None for v in values):
-        st.info('請在「本檔營收與獲利設定」確認利潤率口徑後，才顯示預估淨利趨勢。')
-        return
-    spec=chart_spec(choices[field],'#0866FF',field in ('spend','revenue','profit','cpa','cpc','cpm','all_cpc','outbound_cpc'))
-    spec['height']=400
-    spec['config']['axis'].update({'labelFontSize':16,'titleFontSize':16,'labelColor':'#53665b'})
-    spec['config']['legend']={'labelColor':'#344b3b','symbolOpacity':1}
-    spec['encoding']['tooltip'].append({'field':'平台','type':'nominal'})
-    spec['encoding']['y']['stack']=None
-    spec['encoding']['color']={'field':'平台','scale':{'domain':['Meta','Google Ads'],'range':['#0866FF','#D99A00']},
-        'legend':{'title':None,'orient':'top','labelFontSize':16,'symbolStrokeWidth':4}}
-    if field in ('ctr','outbound_ctr'):
-        spec['encoding']['y']['axis']['format']='.1%'
-        spec['encoding']['tooltip'][1]['format']='.2%'
-    for layer in spec['layer']:
-        layer['mark'].pop('color',None)
-        if layer['mark']['type']=='line':layer['mark']['strokeWidth']=3.5
-        if layer['mark']['type']=='area':layer['mark']['opacity']=0.06
-    from mori.overview_benchmarks import benchmark_values
-    baseline=benchmark_values(benchmarks or {},frame.currency.iloc[0],field,settings=settings)
-    if baseline:
-        from copy import deepcopy
-        encoding=spec.pop('encoding')
-        for layer in spec['layer']:layer['encoding']=deepcopy(encoding)
-        spec['layer'].append({'data':{'values':baseline},'mark':{'type':'rule','strokeDash':[8,6],'strokeWidth':2.5},
-            'encoding':{'y':{'field':'value','type':'quantitative'},'color':encoding['color'],
-                        'tooltip':[{'field':'平台'},{'field':'value','title':'檔期基準','format':encoding['tooltip'][1]['format']},{'field':'count','title':'納入檔期數'}]}})
-    st.vega_lite_chart(pd.DataFrame(values),spec,width='stretch')
-    if baseline:
-        st.caption('虛線：全部已讀取檔期的 '+('加權 '+choices[field] if field in ('cpa','cpc','ctr','cpm','outbound_ctr','outbound_cpc','all_cpc','frequency') else '每日平均 '+choices[field])+'；'+ '／'.join(b['平台']+' '+str(b['count'])+' 檔 · '+(number(b['value']*100,2)+'%' if field in ('ctr','outbound_ctr') else money_text(b['value']) if field in ('spend','cpa','cpc','cpm','outbound_cpc','all_cpc','revenue','profit') else number(b['value'],2)) for b in baseline))
-    else:st.caption('尚無此指標可用的檔期基準；請讀取數據更新，缺值不畫成零。')
-    if (benchmarks or {}).get('errors'):st.caption('部分歷史檔期未完整取得；基準僅含成功資料，請展開頁尾「檔期平均基準線的資料與算法」核對。')
-    if field=='frequency':st.caption('頻率虛線＝歷史曝光合計 ÷ 各日去重觸及合計，為加權每日頻率；不是整檔頻率。')
-    st.caption('每日 '+choices[field]+' · Meta 藍色／Google 黃色；與上方同一專案、期間及未稅花費口徑。')
+    with st.container(key='overview_trend_panel'+suffix):
+        columns=st.columns([2,1],vertical_alignment='center')
+        columns[0].markdown('### 投放成效趨勢')
+        selected=columns[1].selectbox('趨勢指標',list(choices),format_func=choices.get,key='overview_trend_metric'+suffix,label_visibility='collapsed')
+        fields=['spend','bookings'] if selected=='overview' else [selected]
+        st.caption('先看每天花了多少，再看取得多少訂位；兩張圖日期一致、刻度分開。' if selected=='overview' else '實線看每日變化，淡色虛線對照歷史檔期平均。')
+        plots=[];guides=[]
+        for field in fields:
+            monetary=field in ('spend','revenue','profit','cpa','cpc','cpm','all_cpc','outbound_cpc')
+            values=[]
+            for (platform,day),part in frame.groupby(['platform','date']):
+                if field in ('revenue','profit'):
+                    rows=[r[field] for r in (finance or {}).get('rows',[]) if r['platform']==platform and r['date']==str(day)]
+                    value=None if not rows or any(v is None for v in rows) else sum(rows)
+                elif field in ('reach','frequency'):
+                    reach=None if platform!='meta' or daily_reach is None else daily_reach.get(str(day))
+                    value=reach if field=='reach' else divide(metrics(part)['impressions'],reach)
+                else:
+                    value=known_sum(part,'video_thruplays') if field=='video' else metrics(part,False,cfg)[field]
+                values.append({'date':str(day),'value':float(value) if value is not None else None,'平台':'Meta' if platform=='meta' else 'Google Ads'})
+            if all(v['value'] is None for v in values):
+                st.info(choices[field]+' 尚無完整資料，缺值不畫成零。')
+                continue
+            spec=chart_spec(choices[field],'#0866FF',monetary)
+            config=spec.pop('config')
+            spec['height']=230 if len(fields)>1 else 360
+            spec['title']={'text':choices[field]+('（每日）' if field in ('spend','bookings') else ''),'anchor':'start','fontSize':18,'font':'Microsoft JhengHei','color':'#344b3b','offset':18}
+            encoding=spec.pop('encoding')
+            encoding['y']['stack']=None
+            encoding['y']['axis'].update({'format':'$,.0f' if monetary and field not in ('cpa','cpc','cpm','all_cpc','outbound_cpc') else '$,.2f' if monetary else ',.0f'})
+            encoding['x']['axis']['tickCount']=7
+            encoding['tooltip'].append({'field':'平台','type':'nominal'})
+            encoding['color']={'field':'平台','scale':{'domain':['Meta','Google Ads'],'range':['#0866FF','#D99A00']},'legend':None}
+            if field in ('ctr','outbound_ctr'):
+                encoding['y']['axis']['format']='.1%'
+                encoding['tooltip'][1]['format']='.2%'
+            # Lines only: no overlapping filled areas or misleading dual scales.
+            spec['layer']=[{'mark':{'type':'line','strokeWidth':3,'clip':True},'encoding':deepcopy(encoding)}]
+            spec['data']={'values':values}
+            baseline=benchmark_values(benchmarks or {},frame.currency.iloc[0],field,settings=settings)
+            for b in baseline:
+                color='#8BB5FF' if b['平台']=='Meta' else '#DEC57F'
+                text=(number(b['value']*100,2)+'%' if field in ('ctr','outbound_ctr') else money_text(b['value']) if monetary else number(b['value'],2))
+                label=b['平台']+' 歷史平均 '+text
+                data={'values':[dict(b,label=label)]}
+                spec['layer'].append({'data':data,'mark':{'type':'rule','color':color,'strokeDash':[6,5],'strokeWidth':1.5},
+                    'encoding':{'y':{'field':'value','type':'quantitative'},
+                    'tooltip':[{'field':'label','title':'平均線'},{'field':'count','title':'納入檔期數'}]}})
+                spec['layer'].append({'data':data,'mark':{'type':'text','align':'right','baseline':'bottom','dy':-7,'fontSize':16,'color':'#526a60','limit':270},
+                    'encoding':{'x':{'value':{'expr':'width - 8'}},'y':{'field':'value','type':'quantitative'},'text':{'field':'label'}}})
+                guides.append('<span class="average"><i style="--line:'+color+'"></i>'+escape(choices[field]+' · '+label+'（'+str(b['count'])+' 檔）')+'</span>')
+            if not baseline:
+                guides.append('<span>'+escape(choices[field])+'：歷史平均尚未完整取得</span>')
+            plots.append(spec)
+        st.html('<div class="mori-trend-guide"><span><i style="--line:#0866FF"></i>Meta · 每日實際</span><span><i style="--line:#D99A00"></i>Google Ads · 每日實際</span></div>')
+        for spec in plots:
+            # Native stretch sizing belongs to each layer chart, not a fixed-width concat.
+            spec['autosize']={'type':'fit-x','contains':'padding'}
+            spec['padding']={'left':4,'right':12,'top':12,'bottom':4}
+            spec['config']={'font':'Microsoft JhengHei','background':'transparent','view':{'stroke':None},
+                'axis':{'domain':False,'ticks':False,'gridColor':'#edf1ee','labelColor':'#53665b','labelFontSize':16,'labelPadding':8}}
+            spec['layer'][0]['encoding']['x']['scale']={'domain':[str(frame.date.min()),str(frame.date.max())]}
+            st.vega_lite_chart(spec=spec,width='stretch')
+        st.html('<div class="mori-trend-guide">'+''.join(guides)+'</div>')
+        st.caption('平均線採全部已讀取檔期：花費、訂位等為每日平均；CPA 等比率採總分子 ÷ 總分母。金額與上方均為後台未稅花費。')
+        if (benchmarks or {}).get('errors'):st.caption('部分歷史檔期未完整取得；平均線只含成功資料，詳見頁尾算法。')
+        if selected=='frequency':st.caption('頻率平均線＝歷史曝光合計 ÷ 各日去重觸及合計，為加權每日頻率。')
 
 
 def render_effects(frame,platform,reports,period,cash,cfg):
@@ -218,7 +239,7 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
         profit_note+='\n完整廣告成本 '+money_text(f['full_cost'])
         spend_rows=[(p,label,money_text(None if missing[p] else raw_data[p]['spend'],p),'') for p,label in [('meta','Meta'),('google','Google Ads')]]
         booking_rows=[(p,label,number(None if missing[p] else raw_data[p]['bookings'],2),'CPA '+money_text(None if missing[p] else raw_data[p]['cpa'],'google')) for p,label in [('meta','Meta'),('google','Google Ads')]]
-        cards=[kpi('廣告花費',None if incomplete else raw,'',monetary=True,focus=True,rows=spend_rows),
+        cards=[kpi('廣告花費',None if incomplete else raw,'',monetary=True,rows=spend_rows),
                kpi('廣告訂位',None if incomplete else f['bookings'],'',rows=booking_rows),
                kpi('預估營收',None if incomplete else f['revenue'],revenue_note,monetary=True,integer=True),
                kpi('預估淨利',None if incomplete else f['profit'],profit_note,monetary=True,integer=True)]
@@ -239,7 +260,7 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
             st.caption('平台可能重複認列同一筆訂位，也不代表所有訂位都是廣告新增；此處不是公司實際營收或淨利。')
         st.caption('花費與 CPA 為後台未稅金額。廣告訂位為雙平台歸因合計，可能重複；營收與淨利為情境試算，非實際財務成果。')
         trend_chart(values,cfg,False,'_'+str(currency) if shown.currency.nunique()>1 else '',finance=finance,benchmarks=view.get('benchmarks'),settings=settings,reports=view['reports'],period=view['period'])
-        st.html(allocation(None if missing['meta'] else raw_data['meta']['spend'],None if missing['google'] else raw_data['google']['spend'],budget=budget,spend=raw if not incomplete else None,period_complete=complete_period))
+        st.html(compositions(values,missing,budget=budget,spend=raw if not incomplete else None,period_complete=complete_period))
     st.caption('訂位為各平台回報，兩平台可能重複歸因。')
     # One persistent navigation, and one detail disclosure per platform.
     st.markdown('## 平台成效')

@@ -14,13 +14,16 @@ def test_glyph_is_the_original_last_four_logo_paths_and_brand_has_landing_target
     paths=lambda file:[e.attrib for e in ET.parse(file).getroot().iter() if e.tag.endswith('}path')]
     assert paths(ROOT/'assets/mori-meat-glyph.svg')==paths(ROOT/'assets/mori-logo-white.svg')[-4:]
     assert 'id="mori-brand-target"' in brand_html() and 'data:image/svg+xml;base64,' in brand_html()
+    from mori.interface import asset_uri
+    assert asset_uri('mori-logo-white.svg') in brand_html()
+    assert '<strong>森森燒肉</strong>' not in brand_html()
     css=stylesheet()
     assert 'prefers-reduced-motion' in css and 'mori-brand-shell' in css
 
 
 def test_client_motion_timers_skip_replay_and_reduced_motion():
     assert shutil.which('node'),'Node is required for client animation checks.'
-    result=subprocess.run(['node','--test',str(ROOT/'tests/interface_motion.test.mjs')],capture_output=True,text=True,timeout=30)
+    result=subprocess.run(['node','--test',str(ROOT/'tests/interface_motion.test.mjs')],capture_output=True,text=True,encoding='utf-8',timeout=30)
     assert result.returncode==0,result.stdout+'\n'+result.stderr
 
 

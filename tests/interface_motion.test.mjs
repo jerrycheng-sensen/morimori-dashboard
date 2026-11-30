@@ -14,7 +14,7 @@ function fixture({seen=false,reduced=false,enabled=true}={}) {
   const media={matches:reduced,addEventListener:(key,cb)=>{media.changed=cb;},removeEventListener:()=>{media.changed=null;}};
   globalThis.matchMedia=()=>media;
   globalThis.sessionStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)};
-  function element(rect={left:20,top:30,width:48,height:34.53,bottom:65,right:68}) {
+  function element(rect={left:20,top:30,width:180,height:51.44,bottom:81.44,right:200}) {
     const classes=new Set(),listeners=new Map();
     return {style:{},rect,isConnected:true,open:false,focusCount:0,
       classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),toggle:(c,on)=>on?classes.add(c):classes.delete(c)},
@@ -41,8 +41,8 @@ function fixture({seen=false,reduced=false,enabled=true}={}) {
 
 test('intro isolates original glyph, lands once, and restores UI without later focus stealing',async()=>{
   const f=fixture();f.render();await f.advance(100);assert.equal(f.dialog.open,true);
-  await f.advance(1500);assert.equal(f.target.classList.contains('mori-mark-in-flight'),true);
-  await f.advance(1200);assert.equal(f.dialog.open,false);assert.equal(f.target.classList.contains('mori-mark-in-flight'),false);
+  await f.advance(2300);assert.equal(f.target.classList.contains('mori-mark-in-flight'),true);
+  await f.advance(2200);assert.equal(f.dialog.open,false);assert.equal(f.target.classList.contains('mori-mark-in-flight'),false);
   assert.equal(f.focus.focusCount,1);await f.advance(3000);assert.equal(f.focus.focusCount,1);
   assert.equal(f.storage.get('mori.brand-intro.v1'),'seen');
 });
@@ -56,7 +56,7 @@ test('skip clears remaining phases and failsafe rather than hiding the brand aft
 test('rerun and navigation do not replay; explicit replay works and old disposal cannot stop it',async()=>{
   const f=fixture({seen:true});const old=f.render();await f.advance(500);assert.equal(f.dialog.open,false);
   f.data.page='專案預算|overview';f.render();await f.advance(500);assert.equal(f.dialog.open,false);
-  f.data.replay=1;f.render();old();await f.advance(150);assert.equal(f.dialog.open,true);await f.advance(3000);assert.equal(f.dialog.open,false);
+  f.data.replay=1;f.render();old();await f.advance(150);assert.equal(f.dialog.open,true);await f.advance(5000);assert.equal(f.dialog.open,false);
 });
 
 test('Escape cancels intro and viewport changes safely dismiss an in-flight glyph',async()=>{

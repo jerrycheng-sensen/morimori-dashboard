@@ -48,7 +48,7 @@ export default function({parentElement,data}) {
     previousFocus=doc.activeElement;introFinished=false;
     try{
       // This timeout is armed before animations so a failure cannot trap the UI.
-      later(finishIntro,3600);
+      later(finishIntro,6500);
       if(typeof dialog.showModal!=='function'){finishIntro();return;}
       dialog.showModal();state.introActive=true;root.classList.add('mori-intro-active');
       const current=doc.querySelector('[data-testid="stAppViewContainer"]');
@@ -56,31 +56,44 @@ export default function({parentElement,data}) {
       const back=parentElement.querySelector('.intro-backdrop');
       const stage=parentElement.querySelector('.intro-stage');
       const meta=[...parentElement.querySelectorAll('.intro-overline,#intro-title,#intro-description,.intro-progress,.intro-edition')];
-      animate(wordmark,[{opacity:0,transform:'translateY(12px) scale(.98)'},{opacity:1,transform:'translateY(0) scale(1)'}],{duration:580,fill:'forwards'});
-      animate(parentElement.querySelector('.intro-progress i'),[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:1900,fill:'forwards'});
+      animate(wordmark,[{opacity:0,transform:'translateY(12px) scale(.98)'},{opacity:1,transform:'translateY(0) scale(1)'}],{duration:850,fill:'forwards'});
+      animate(parentElement.querySelector('.intro-progress i'),[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:3300,fill:'forwards'});
       later(()=>{
         const logo=wordmark.getBoundingClientRect(), scale=logo.width/160.57592;
         const from={left:logo.left+114*scale,top:logo.top,width:46.57592*scale,height:33.5*scale};
         Object.assign(glyph.style,{left:from.left+'px',top:from.top+'px',width:from.width+'px',height:from.height+'px',opacity:'1'});
-        animate(wordmark,[{opacity:1},{opacity:0}],{duration:300,fill:'forwards'});
-        meta.forEach(node=>animate(node,[{opacity:1},{opacity:0}],{duration:300,fill:'forwards'}));
+        animate(wordmark,[{opacity:1},{opacity:0}],{duration:500,fill:'forwards'});
+        meta.forEach(node=>animate(node,[{opacity:1},{opacity:0}],{duration:500,fill:'forwards'}));
         const cx=innerWidth/2-from.width/2,cy=innerHeight*.45-from.height/2;
-        animate(glyph,[{transform:'translate(0,0)'},{transform:`translate(${cx-from.left}px,${cy-from.top}px)`}],{duration:440,fill:'forwards'});
+        animate(glyph,[{transform:'translate(0,0)'},{transform:`translate(${cx-from.left}px,${cy-from.top}px)`}],{duration:600,fill:'forwards'});
         later(()=>{
           const mark=target(), rect=mark?.getBoundingClientRect();
-          const destination=rect && rect.width>0 && rect.left>=0 && rect.right<=innerWidth ? rect : {left:24,top:24,width:44,height:44*33.5/46.57592};
+          // Land inside the final, complete original wordmark, never beside typed text.
+          const visible=rect && rect.width>0 && rect.left>=0 && rect.right<=innerWidth;
+          const scale=visible ? rect.width/160.57592 : 1;
+          const destination=visible ? {left:rect.left+114*scale,top:rect.top,width:46.57592*scale,height:33.5*scale} : {left:cx,top:cy,width:from.width,height:from.height};
           if(mark && rect?.left>=0)mark.classList.add('mori-mark-in-flight');
           const startTransform=`translate(${cx-from.left}px,${cy-from.top}px) scale(1)`;
           const endTransform=`translate(${destination.left-from.left}px,${destination.top-from.top}px) scale(${destination.width/from.width},${destination.height/from.height})`;
-          animate(glyph,[{transform:startTransform},{transform:endTransform}],{duration:760,fill:'forwards'});
-          animate(back,[{opacity:1},{opacity:0}],{duration:700,delay:160,fill:'forwards'});
-          animate(parentElement.querySelector('.intro-atmosphere'),[{opacity:1},{opacity:0}],{duration:450,fill:'forwards'});
+          animate(glyph,[{transform:startTransform},{transform:endTransform}],{duration:1600,fill:'forwards'});
+          animate(back,[{opacity:1},{opacity:0}],{duration:1400,delay:250,fill:'forwards'});
+          animate(parentElement.querySelector('.intro-atmosphere'),[{opacity:1},{opacity:0}],{duration:1200,fill:'forwards'});
           later(()=>{
-            const content=main();animate(content,[{opacity:.1,transform:'translateY(14px)'},{opacity:1,transform:'translateY(0)'}],{duration:500});
-          },360);
-          later(finishIntro,900);
-        },500);
-      },950);
+            const content=main();animate(content,[{opacity:.35,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:1000});
+            // Reveal content while the backdrop recedes, rather than after a blank pause.
+            const waiting=[...pending];pending.clear();
+            waiting.forEach(([node,opacity],index)=>{
+              node.style.opacity=opacity;state.seen.add(node);
+              animate(node,[{opacity:.15,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],{duration:900,delay:Math.min(index,3)*45});
+            });
+          },650);
+          later(()=>{
+            if(mark)mark.classList.remove('mori-mark-in-flight');
+            animate(glyph,[{opacity:1},{opacity:0}],{duration:350,fill:'forwards'});
+          },1600);
+          later(finishIntro,2000);
+        },700);
+      },1500);
     }catch{finishIntro();}
   };
   const CARD='.mori-stat,.mori-platform-card,.mori-outcome-card,.mori-insight,.mori-history-card,.mori-basic-card,.mori-money-metric,[data-testid="stMetric"],[data-testid="stForm"],[data-testid="stDataFrame"],[data-testid="stVegaLiteChart"]';
@@ -88,7 +101,7 @@ export default function({parentElement,data}) {
     if(state.introActive){if(!pending.has(node))pending.set(node,node.style.opacity || '');node.style.opacity='0';return;}
     if(state.seen.has(node))return;state.seen.add(node);
     const chart=node.matches('[data-testid="stVegaLiteChart"]');
-    animate(node,chart?[{opacity:.35,clipPath:'inset(0 98% 0 0)'},{opacity:1,clipPath:'inset(0 0 0 0)'}]:[{opacity:.15,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:chart?640:440,delay:Math.min(index,4)*55});
+    animate(node,chart?[{opacity:.4},{opacity:1}]:[{opacity:.15,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:chart?640:440,delay:Math.min(index,4)*55});
   }
   function scan(scope){
     if(reduced)return;

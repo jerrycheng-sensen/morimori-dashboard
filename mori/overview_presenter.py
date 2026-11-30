@@ -104,3 +104,59 @@ def outcome_card(kind,label,value,share,items,empty=False):
     return ('<article class="mori-outcome-card"><header><h4>'+escape(kind)+'</h4><span>花費占平台 '+number(share,1)+'%</span></header>'
         '<div class="mori-outcome-primary"><span>核心指標 · '+escape(label)+'</span><strong>'+number(value,2)+'</strong></div>'
         '<div class="mori-outcome-metrics">'+render(items[:6])+'</div><details class="mori-outcome-more"><summary>更多指標 · CTR、CPM 與平台明細</summary><div class="mori-outcome-metrics">'+render(items[6:])+'</div></details></article>')
+
+
+def composition_card(title, slices, *, monetary=False):
+    """Slices are exhaustive, disjoint values; any missing value suppresses percentages."""
+    slices=[(label,numeric(value),color) for label,value,color in slices]
+    complete=bool(slices) and all(value is not None and value>=0 for _,value,_ in slices)
+    total=sum((value for _,value,_ in slices),Decimal(0)) if complete else None
+    def display(value):
+        return money(value) if monetary else escape(number(value,2))
+    legend=''
+    for label,value,color in slices:
+        pct=number(value/total*100,1)+'%' if total and value is not None else ('0%' if total==0 else '—')
+        legend+='<div><span><i style="--slice:'+escape(color)+'"></i>'+escape(label)+'</span><strong>'+display(value)+'</strong><small>'+pct+'</small></div>'
+    if total is None:
+        chart='<div class="mori-donut-empty">資料未完整，暫不畫占比</div>'
+    elif total==0:
+        chart='<div class="mori-donut-empty">本期總量為 0</div>'
+    else:
+        offset=Decimal(0);rings=''
+        for label,value,color in slices:
+            share=value/total*100
+            if share>0:
+                rings+='<circle cx="110" cy="110" r="82" fill="none" stroke="'+escape(color)+'" stroke-width="28" pathLength="100" stroke-dasharray="'+str(share)+' '+str(100-share)+'" stroke-dashoffset="'+str(-offset)+'" transform="rotate(-90 110 110)"/>'
+            offset+=share
+        svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220">'+rings+'<text x="110" y="106" text-anchor="middle" font-family="Microsoft JhengHei,sans-serif" font-size="18" fill="#526a60">組成占比</text><text x="110" y="134" text-anchor="middle" font-family="Microsoft JhengHei,sans-serif" font-size="24" fill="#17421E">100%</text></svg>'
+        chart='<img class="mori-donut" width="160" height="160" alt="'+escape(title+'；'+'、'.join(label+' '+number(value/total*100,1)+'%' for label,value,_ in slices))+'" src="data:image/svg+xml;base64,'+base64.b64encode(svg.encode()).decode()+'">'
+    return '<article class="mori-composition-card"><h4>'+escape(title)+'</h4><strong class="mori-composition-total">'+display(total)+'</strong>'+chart+'<div class="mori-composition-legend">'+legend+'</div></article>'
+
+
+def compositions(frame, missing, *, budget=None, spend=None, period_complete=False):
+    from mori.overview_data import metrics,activity_type
+    data={p:metrics(frame[frame.platform==p]) for p in ('meta','google')}
+    def platform_slices(field):
+        return [(label,None if missing[p] else data[p][field],color) for p,label,color in
+                [('meta','Meta','#0866FF'),('google','Google Ads','#D99A00')]]
+    cards=[composition_card('廣告花費 · 雙平台',platform_slices('spend'),monetary=True),
+           composition_card('廣告訂位 · 雙平台',platform_slices('bookings'))]
+    for platform,title,kinds,colors in [
+        ('meta','Meta 訂位 · 四大核心',['曝光','流量','互動','轉換'],['#ABC9FF','#64A0FF','#0866FF','#18418D']),
+        ('google','Google 訂位 · 活動類型',['搜尋','PMAX'],['#D99A00','#F2C85C'])]:
+        part=frame[frame.platform==platform].copy()
+        part['_type']=[activity_type(r) for r in part.to_dict('records')]
+        extras=sorted(set(part['_type'])-set(kinds))
+        slices=[]
+        for i,kind in enumerate(kinds+extras):
+            scope=part[part['_type']==kind]
+            value=None if missing[platform] else (Decimal(0) if scope.empty else metrics(scope)['bookings'])
+            slices.append((kind,value,colors[i] if i<len(colors) else '#8B998F'))
+        cards.append(composition_card(title,slices))
+    # Reuse the existing reconciled budget progress without retaining its oversized chart.
+    progress=allocation(data['meta']['spend'],data['google']['spend'],budget=budget,spend=spend,period_complete=period_complete)
+    marker=progress.find('<div class="mori-budget-summary">')
+    progress=progress[marker:-len('</section>')] if marker>=0 else ''
+    return ('<section class="mori-composition-section"><header><h3>花費與訂位組成</h3><span>同一專案 · 同一查詢期間</span></header>'
+            '<div class="mori-composition-grid">'+''.join(cards)+'</div>'+progress+
+            '<p class="mori-composition-note">訂位為平台回報；雙平台合計可能重複歸因。分類包含待分類／其他，缺值不畫成零。</p></section>')

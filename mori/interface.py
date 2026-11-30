@@ -13,8 +13,8 @@ def asset_uri(name):
 
 def brand_html():
     return ('<div class="mori-brand mori-brand-shell"><img id="mori-brand-target" class="mori-brand-mark" '
-        'alt="森森燒肉肉字標誌" src="'+asset_uri('mori-meat-glyph.svg')+'">'
-        '<div class="mori-brand-copy"><strong>森森燒肉</strong><span>廣告智慧儀表板</span></div></div>')
+        'alt="森森燒肉完整品牌標誌" src="'+asset_uri('mori-logo-white.svg')+'">'
+        '<span class="mori-brand-caption">廣告智慧儀表板</span></div>')
 
 
 @lru_cache(maxsize=1)
@@ -30,7 +30,7 @@ def motion_preferences():
     st.toggle('減少動態效果',value=False,key='appearance_reduce_motion')
     if st.button('重播品牌開場',key='appearance_replay',disabled=not st.session_state.get('appearance_intro',True) or st.session_state.get('appearance_reduce_motion',False)):
         st.session_state.appearance_replay_id=st.session_state.get('appearance_replay_id',0)+1
-    st.caption('同一分頁首次開啟播放；切頁、篩選與讀取資料不重播。動畫約 2.6 秒，可按 Escape 或跳過，並尊重裝置的減少動態設定。')
+    st.caption('同一分頁首次開啟播放；切頁、篩選與讀取資料不重播。動畫約 4.3 秒，可按 Escape 或跳過，並尊重裝置的減少動態設定。')
 
 
 def render_motion(page):

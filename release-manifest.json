@@ -119,6 +119,7 @@
     "assets/interface-motion.js",
     "mori/interface.py",
     "tests/test_interface.py",
-    "tests/interface_motion.test.mjs"
+    "tests/interface_motion.test.mjs",
+    "tests/test_overview_layout.py"
   ]
 }
