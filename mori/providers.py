@@ -216,7 +216,7 @@ class MetaProvider:
                     params['after'] = cursor
                 if level == 'account' and len(collected) > 1:
                     raise AppError('帳號觸及回傳重複。')
-                if len({(r['scope'],r['campaign_id']) for r in collected}) != len(collected):
+                if len({(r['scope'],r.get({'account':'scope','campaign':'campaign_id','adset':'adset_id','ad':'ad_id'}[level])) for r in collected}) != len(collected):
                     raise AppError('活動觸及回傳重複。')
                 report['reach_metrics'].extend(collected)
             except AppError as exc:
@@ -240,6 +240,27 @@ class MetaProvider:
             raise AppError('選定廣告的觸及資料不完整。')
         return {'scope': 'selection', 'ad_ids': identifiers, 'since': str(start), 'until': str(end),
                 'reach': number(rows[0]['reach']) if rows and 'reach' in rows[0] else None}
+
+    def fetch_selection_daily_reach(self,account,ad_ids,start,end):
+        identifiers=sorted(set(str(x) for x in ad_ids))
+        if not identifiers or len(identifiers)>500 or any(not x.isdigit() for x in identifiers):return None
+        params={'level':'account','fields':'reach,date_start','time_increment':1,'limit':500,
+            'time_range':json.dumps({'since':str(start),'until':str(end)}),
+            'filtering':json.dumps([{'field':'ad.id','operator':'IN','value':identifiers}])}
+        values={};cursors=set()
+        while True:
+            result=self._get('act_'+str(account['account_id']).removeprefix('act_')+'/insights',params)
+            if not isinstance(result.get('data'),list):raise AppError('每日觸及資料格式不完整。')
+            for item in result['data']:
+                day=item.get('date_start')
+                if not day or not str(start)<=day<=str(end) or day in values or item.get('reach') is None:
+                    raise AppError('每日觸及缺值、日期不符或重複。')
+                values[day]=number(item['reach'])
+            if not result.get('paging',{}).get('next'):break
+            cursor=result.get('paging',{}).get('cursors',{}).get('after')
+            if not cursor or cursor in cursors:raise AppError('每日觸及分頁不完整。')
+            cursors.add(cursor);params['after']=cursor
+        return {'ad_ids':identifiers,'since':str(start),'until':str(end),'values':values}
 
     def fetch_account_spend(self, account, start, end):
         start, end = check_dates(start, end)

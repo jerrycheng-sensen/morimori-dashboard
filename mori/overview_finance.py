@@ -1,5 +1,6 @@
 """Project-scoped attributed-booking scenarios, never audited revenue or profit."""
 from decimal import Decimal, InvalidOperation
+import re
 
 from mori.core import AppError
 from mori.overview_data import project_groups, project_slice
@@ -24,6 +25,20 @@ def finance_config(raw=None):
         raise AppError('營收假設需為有效數字；客單與人數大於零，比例需在有效範圍。') from None
     if cfg['margin_basis'] not in ('before_ads','after_ads','unconfirmed'):
         raise AppError('請指定廣告前或廣告後的利潤率口徑。')
+    cfg.setdefault('margin_source','manual');cfg.setdefault('monthly_margins',{})
+    if cfg['margin_source'] not in ('manual','monthly') or not isinstance(cfg['monthly_margins'],dict):
+        raise AppError('月份淨利率設定不正確。')
+    rates=[]
+    for month,raw_rate in cfg['monthly_margins'].items():
+        if not re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])',str(month)):raise AppError('月份格式應為 YYYY-MM。')
+        try:
+            rate=Decimal(str(raw_rate))
+            if not rate.is_finite() or not -1<=rate<=1:raise ValueError()
+        except (InvalidOperation,ValueError):raise AppError('每月淨利率須介於 -100% 與 100%。') from None
+        rates.append(rate)
+    if cfg['margin_source']=='monthly':
+        if not rates:raise AppError('請先填入納入平均的每月淨利率。')
+        cfg['margin']=str(sum(rates)/len(rates))
     return cfg
 
 

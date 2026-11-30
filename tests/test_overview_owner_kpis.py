@@ -84,7 +84,7 @@ render_workspace(st.session_state.view,['meta','google'],('2026-10-01','2026-10-
     assert not app.exception
     cards=''.join(x.proto.body for x in app.get('html') if 'mori-stat-grid' in x.proto.body)
     assert '$200' in cards and '$9,200' not in cards
-    assert 'Meta 2' in cards and 'Google 2' in cards
+    assert cards.count('<strong>2</strong>')==2 and 'mori-kpi-platform-row google' in cards
 
 
 def test_allocation_includes_reconciled_percentages_and_escapes_kpi_notes():
@@ -107,5 +107,5 @@ def test_finance_save_keeps_loaded_snapshot_and_applies_new_project_assumptions(
     assert app.session_state['report_view']==snapshot
     assert app.session_state['demo_settings']['overview_economics']['all']['margin']=='0.12'
     cards=''.join(x.proto.body for x in app.get('html') if 'mori-stat-grid' in x.proto.body)
-    assert '營收 × 12% − 完整廣告成本' in cards
+    assert '廣告前利潤率 12%' in cards
     assert '請先確認本檔利潤率口徑' not in cards

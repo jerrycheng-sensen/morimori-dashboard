@@ -11,30 +11,35 @@ from mori.core import TAIPEI
 from mori.overview_data import (metrics, divide, known_sum, activity_type, strategy,
     project_groups, project_slice, adjusted_budget, ownership_audit, reach_for)
 from mori.overview_tables import basic_demand_rows, performance_rows, campaign_shares, budget_settings, numeric, result_metric
-from mori.overview_presenter import kpi, allocation, platform_card, effect_card, basic_card, number, money
+from mori.overview_presenter import kpi, allocation, platform_card, effect_card, basic_card, number, money, outcome_card
 from mori.money_display import money_text
 
 
-def trend_chart(frame,cfg,cash,suffix='',finance=None):
+def trend_chart(frame,cfg,cash,suffix='',finance=None,benchmarks=None,settings=None,reports=None,period=None):
     from mori.dashboard import chart_spec
     choices={'spend':'廣告花費','bookings':'廣告訂位','revenue':'預估營收','profit':'預估淨利',
              'cpa':'CPA','impressions':'曝光','clicks':'點擊','cpc':'CPC','ctr':'CTR','cpm':'CPM',
-             'landing':'Meta 頁面瀏覽','engagement':'Meta 貼文互動'}
+             'landing':'Meta 頁面瀏覽','engagement':'Meta 貼文互動','outbound_clicks':'Meta 連外點擊','outbound_ctr':'Meta 連外 CTR','outbound_cpc':'Meta 連外 CPC','all_clicks':'Meta 所有點擊','all_cpc':'Meta 所有 CPC','video':'Meta 影片 ThruPlay','reach':'Meta 每日觸及','frequency':'Meta 每日頻率'}
     columns=st.columns([2,1],vertical_alignment='center')
     columns[0].markdown('### 投放成效趨勢')
     field=columns[1].selectbox('趨勢指標',list(choices),format_func=choices.get,key='overview_trend_metric'+suffix,label_visibility='collapsed')
+    from mori.overview_loading import daily_reach_for
+    daily_reach=daily_reach_for(frame[frame.platform=='meta'],reports or [],period) if period else None
     values=[]
     for (platform,day),part in frame.groupby(['platform','date']):
         if field in ('revenue','profit'):
             rows=[r[field] for r in (finance or {}).get('rows',[]) if r['platform']==platform and r['date']==str(day)]
             value=None if not rows or any(v is None for v in rows) else sum(rows)
+        elif field in ('reach','frequency'):
+            reach=None if platform!='meta' or daily_reach is None else daily_reach.get(str(day))
+            value=reach if field=='reach' else divide(metrics(part)['impressions'],reach)
         else:
-            value=metrics(part,False,cfg)[field]
+            value=known_sum(part,'video_thruplays') if field=='video' else metrics(part,False,cfg)[field]
         values.append({'date':str(day),'value':float(value) if value is not None else None,'平台':'Meta' if platform=='meta' else 'Google Ads'})
     if field=='profit' and all(v['value'] is None for v in values):
         st.info('請在「本檔營收與獲利設定」確認利潤率口徑後，才顯示預估淨利趨勢。')
         return
-    spec=chart_spec(choices[field],'#0866FF',field in ('spend','revenue','profit','cpa','cpc','cpm'))
+    spec=chart_spec(choices[field],'#0866FF',field in ('spend','revenue','profit','cpa','cpc','cpm','all_cpc','outbound_cpc'))
     spec['height']=400
     spec['config']['axis'].update({'labelFontSize':16,'titleFontSize':16,'labelColor':'#53665b'})
     spec['config']['legend']={'labelColor':'#344b3b','symbolOpacity':1}
@@ -42,48 +47,64 @@ def trend_chart(frame,cfg,cash,suffix='',finance=None):
     spec['encoding']['y']['stack']=None
     spec['encoding']['color']={'field':'平台','scale':{'domain':['Meta','Google Ads'],'range':['#0866FF','#D99A00']},
         'legend':{'title':None,'orient':'top','labelFontSize':16,'symbolStrokeWidth':4}}
-    if field=='ctr':
+    if field in ('ctr','outbound_ctr'):
         spec['encoding']['y']['axis']['format']='.1%'
         spec['encoding']['tooltip'][1]['format']='.2%'
     for layer in spec['layer']:
         layer['mark'].pop('color',None)
         if layer['mark']['type']=='line':layer['mark']['strokeWidth']=3.5
         if layer['mark']['type']=='area':layer['mark']['opacity']=0.06
+    from mori.overview_benchmarks import benchmark_values
+    baseline=benchmark_values(benchmarks or {},frame.currency.iloc[0],field,settings=settings)
+    if baseline:
+        from copy import deepcopy
+        encoding=spec.pop('encoding')
+        for layer in spec['layer']:layer['encoding']=deepcopy(encoding)
+        spec['layer'].append({'data':{'values':baseline},'mark':{'type':'rule','strokeDash':[8,6],'strokeWidth':2.5},
+            'encoding':{'y':{'field':'value','type':'quantitative'},'color':encoding['color'],
+                        'tooltip':[{'field':'平台'},{'field':'value','title':'檔期基準','format':encoding['tooltip'][1]['format']},{'field':'count','title':'納入檔期數'}]}})
     st.vega_lite_chart(pd.DataFrame(values),spec,width='stretch')
+    if baseline:
+        st.caption('虛線：全部已讀取檔期的 '+('加權 '+choices[field] if field in ('cpa','cpc','ctr','cpm','outbound_ctr','outbound_cpc','all_cpc','frequency') else '每日平均 '+choices[field])+'；'+ '／'.join(b['平台']+' '+str(b['count'])+' 檔 · '+(number(b['value']*100,2)+'%' if field in ('ctr','outbound_ctr') else money_text(b['value']) if field in ('spend','cpa','cpc','cpm','outbound_cpc','all_cpc','revenue','profit') else number(b['value'],2)) for b in baseline))
+    else:st.caption('尚無此指標可用的檔期基準；請讀取數據更新，缺值不畫成零。')
+    if (benchmarks or {}).get('errors'):st.caption('部分歷史檔期未完整取得；基準僅含成功資料，請展開頁尾「檔期平均基準線的資料與算法」核對。')
+    if field=='frequency':st.caption('頻率虛線＝歷史曝光合計 ÷ 各日去重觸及合計，為加權每日頻率；不是整檔頻率。')
     st.caption('每日 '+choices[field]+' · Meta 藍色／Google 黃色；與上方同一專案、期間及未稅花費口徑。')
 
 
-def render_effects(frame, platform, reports, period, cash, cfg):
-    part = frame[frame.platform == platform].copy()
-    if part.empty:
-        return
-    types = ['曝光', '流量', '互動', '轉換'] if platform == 'meta' else ['搜尋', 'PMAX']
-    part['_type'] = [activity_type(r) for r in part.to_dict('records')]
-    unknown = sorted(set(part['_type']) - set(types))
-    total = metrics(part, cash, cfg)['spend']
-    cards = []
-    for kind in types + unknown:
-        scope = part[part['_type'] == kind]
+def render_effects(frame,platform,reports,period,cash,cfg):
+    part=frame[frame.platform==platform].copy()
+    if part.empty:return
+    types=['曝光','流量','互動','轉換'] if platform=='meta' else ['搜尋','PMAX']
+    part['_type']=[activity_type(r) for r in part.to_dict('records')]
+    total=metrics(part,cash,cfg);cards=[]
+    for kind in types+sorted(set(part['_type'])-set(types)):
+        scope=part[part['_type']==kind]
         if scope.empty:
-            cards.append(effect_card(kind, '', None, None, None, '', '', empty=True))
-            continue
-        m = metrics(scope, cash, cfg)
-        if platform == 'meta':
-            reach = reach_for(scope, reports, period)
-            if kind=='曝光':
-                value=reach
-                label='觸及人數' if reach is not None else '曝光次數'
-                if value is None:value=m['impressions']
-            elif kind=='流量':label,value='連結頁面瀏覽',m['landing']
-            elif kind=='互動':label,value='貼文互動',m['engagement']
-            else:label,value='訂位（購買）',m['bookings']
-            cost=divide(m['spend'],value)
+            cards.append(outcome_card(kind,'',None,None,[],True));continue
+        m=metrics(scope,cash,cfg);reach=reach_for(scope,reports,period) if platform=='meta' else None
+        label,value={'曝光':('曝光次數',m['impressions']),'流量':('連結頁面瀏覽',m['landing']),
+                     '互動':('貼文互動',m['engagement'])}.get(kind,('平台回報訂位',m['bookings']))
+        def share(field):
+            pct=divide(None if m[field] is None else m[field]*100,total[field])
+            return '占平台 '+number(pct,1)+'%' if pct is not None else '平台占比未取得'
+        items=[('花費',money_text(m['spend'],platform),share('spend')),
+               ('曝光次數',number(m['impressions']),share('impressions')),
+               ('訂位',number(m['bookings'],2),share('bookings')),
+               ('訂位 CPA',money_text(m['cpa']),'每筆訂位成本'),
+               ('連結點擊' if platform=='meta' else '點擊',number(m['clicks']),share('clicks')),
+               ('CPC',money_text(m['cpc']),''),('CTR',number(None if m['ctr'] is None else m['ctr']*100,2)+'%' if m['ctr'] is not None else '—',''),
+               ('CPM',money_text(m['cpm']),'每千次曝光成本')]
+        if platform=='meta':
+            items.extend([('觸及人數',number(reach),'整段去重，不能跨活動相加'),
+                ('頻率',number(divide(m['impressions'],reach),2),'曝光 ÷ 觸及'),('連結頁面瀏覽',number(m['landing']),''),
+                ('連外點擊',number(m['outbound_clicks']),''),('連外 CTR',number(None if m['outbound_ctr'] is None else m['outbound_ctr']*100,2)+'%' if m['outbound_ctr'] is not None else '—',''),
+                ('貼文互動',number(m['engagement']),''),('影片 ThruPlay',number(known_sum(scope,'video_thruplays')),'不與貼文互動相加')])
         else:
-            label, value, cost = '預約類別訂位', m['bookings'], m['cpa']
-        first = 'CPA ' + money_text(cost, 'google') if kind in ('轉換', '搜尋', 'PMAX') else '每次成本 ' + money_text(cost, 'google')
-        second = '投入 ' + money_text(m['spend'], platform)
-        cards.append(effect_card(kind, label, value, m['spend'], divide(m['spend'] * 100, total), first, second))
-    st.html('<div class="mori-effects-grid '+('two' if platform=='google' else '')+'">'+''.join(cards)+'</div>')
+            items.append(('訂位／點擊',number(None if m['booking_click_rate'] is None else m['booking_click_rate']*100,2)+'%' if m['booking_click_rate'] is not None else '—','預約類別轉換率'))
+        cards.append(outcome_card(kind,label,value,divide(m['spend']*100,total['spend']),items))
+    st.html('<div class="mori-effects-grid">'+''.join(cards)+'</div>')
+    st.caption('每類廣告均保留花費、曝光、點擊與訂位；占比的分母為本平台同專案、同期間的總量。觸及不相加，缺值不當成零。')
 
 
 def render_diagnostics(view, frame, groups, names, relevant, warnings, cfg, cash):
@@ -185,8 +206,6 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
         finance = financial_summary(values,settings,selected,view['period'])
         f = finance['total']
         raw_data={p:metrics(values[values.platform==p]) for p in ('meta','google')}
-        notes_spend='\n'.join(label+' '+money_text(None if missing[p] else raw_data[p]['spend'],p) for p,label in [('meta','Meta'),('google','Google')])
-        notes_booking='\n'.join(label+' '+number(None if missing[p] else raw_data[p]['bookings'],2)+' · CPA '+money_text(None if missing[p] else raw_data[p]['cpa'],'google') for p,label in [('meta','Meta'),('google','Google')])
         configs=list(finance['configs'].values())
         if len({(c['ticket'],c['party_size'],c['cancel_rate']) for c in configs})==1:
             c=configs[0]
@@ -195,13 +214,14 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
             revenue_note='依各專案客單、人數及取消率計算\n請展開本檔設定核對'
         bases={c['margin_basis'] for c in configs}
         margin_note='／'.join(sorted({number(Decimal(c['margin'])*100,2)+'%' for c in configs}))
-        profit_note=('請先確認本檔利潤率口徑' if 'unconfirmed' in bases else
-            '營收 × '+margin_note+(' − 完整廣告成本' if bases=={'before_ads'} else '（已含廣告成本）' if bases=={'after_ads'} else '，依各檔口徑'))
+        profit_note=('廣告前利潤率 ' if bases=={'before_ads'} else '淨利率 ')+margin_note
         profit_note+='\n完整廣告成本 '+money_text(f['full_cost'])
-        cards=[kpi('廣告花費',None if incomplete else raw,notes_spend,monetary=True,focus=True),
-               kpi('廣告訂位',None if incomplete else f['bookings'],notes_booking),
-               kpi('預估營收',None if incomplete else f['revenue'],revenue_note,monetary=True),
-               kpi('預估淨利',None if incomplete else f['profit'],profit_note,monetary=True)]
+        spend_rows=[(p,label,money_text(None if missing[p] else raw_data[p]['spend'],p),'') for p,label in [('meta','Meta'),('google','Google Ads')]]
+        booking_rows=[(p,label,number(None if missing[p] else raw_data[p]['bookings'],2),'CPA '+money_text(None if missing[p] else raw_data[p]['cpa'],'google')) for p,label in [('meta','Meta'),('google','Google Ads')]]
+        cards=[kpi('廣告花費',None if incomplete else raw,'',monetary=True,focus=True,rows=spend_rows),
+               kpi('廣告訂位',None if incomplete else f['bookings'],'',rows=booking_rows),
+               kpi('預估營收',None if incomplete else f['revenue'],revenue_note,monetary=True,integer=True),
+               kpi('預估淨利',None if incomplete else f['profit'],profit_note,monetary=True,integer=True)]
         st.html('<div class="mori-stat-grid">'+''.join(cards)+'</div>')
         if currency==sorted(shown.currency.unique())[0]:
             from mori.overview_finance_ui import render_finance_settings
@@ -210,12 +230,15 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
             st.caption(issue)
         with st.expander('營收、獲利與廣告成本怎麼算'):
             st.write('預估營收＝平台回報訂位合計 × 平均每組用餐人數 × 平均每人客單價 ×（1 − 取消率）。')
+            st.write('真正專案淨利＝專案實際營收 − 財務認列的全部成本（含廣告）。此卡以平台歸因營收套用公司淨利率，僅為試算，不代表廣告新增的真正淨利。')
+            st.write('淨利率每月浮動；例如 10 月數字需於 11 月 20 日向 James 詢問。檔期可採所選營運月份淨利率的簡單平均，兩個月份即相加除以 2。')
+            st.caption('使用者提供：6–7 月足球祭的平均檔期淨利率 8%，經 James 確認。此為廣告成本後的淨利率，不代表每個月份都固定 8%。')
             st.write('廣告前利潤率：預估營收 × 利潤率 − 完整廣告成本；廣告後淨利率：預估營收 × 淨利率。')
             st.write('完整廣告成本＝後台花費＋服務費＋稅；稅以花費加服務費計算。')
             st.write('Meta 服務費 '+money_text(finance['platforms']['meta']['fee'])+'；Google 服務費 '+money_text(finance['platforms']['google']['fee'])+'；稅合計 '+money_text(f['tax']))
             st.caption('平台可能重複認列同一筆訂位，也不代表所有訂位都是廣告新增；此處不是公司實際營收或淨利。')
         st.caption('花費與 CPA 為後台未稅金額。廣告訂位為雙平台歸因合計，可能重複；營收與淨利為情境試算，非實際財務成果。')
-        trend_chart(values,cfg,False,'_'+str(currency) if shown.currency.nunique()>1 else '',finance=finance)
+        trend_chart(values,cfg,False,'_'+str(currency) if shown.currency.nunique()>1 else '',finance=finance,benchmarks=view.get('benchmarks'),settings=settings,reports=view['reports'],period=view['period'])
         st.html(allocation(None if missing['meta'] else raw_data['meta']['spend'],None if missing['google'] else raw_data['google']['spend'],budget=budget,spend=raw if not incomplete else None,period_complete=complete_period))
     st.caption('訂位為各平台回報，兩平台可能重複歸因。')
     # One persistent navigation, and one detail disclosure per platform.
@@ -279,6 +302,11 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
         else:
             project_table(frame,groups,view,loaded,settings,cash,cfg)
     render_diagnostics(view,frame,groups,names,relevant,warnings,cfg,cash)
+    with st.expander('檔期平均基準線的資料與算法'):
+        snapshot=view.get('benchmarks',{})
+        for error in snapshot.get('errors',[]):st.warning(error)
+        st.caption('只納入專案預算分類為檔期的專案；每次讀取數據重新讀取 API。每日平均包含走期內未投放日；CPA、CPC、CTR、CPM 均以總分子 ÷ 總分母計算，不平均每日比率。重複歸案不建立基準線。')
+        metric_table([{'專案':e['name'],'平台':e['platform'],'開始':e['start'],'結束':e['end'],'天數':e['days']} for e in snapshot.get('projects',[])])
     with st.expander('下載報表'):
         output=shown.drop(columns=[c for c in shown if any(isinstance(v,(dict,list)) for v in shown[c])],errors='ignore').copy()
         st.download_button('下載每日明細 CSV',output.to_csv(index=False).encode('utf-8-sig'),'mori-ad-daily.csv','text/csv',on_click='ignore')

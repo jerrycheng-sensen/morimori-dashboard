@@ -33,6 +33,12 @@ def fetch_overview_account(account, provider, start, end, settings, selected='al
         frame, issue = project_slice(frame, group['plans'], (start, end))
         if issue:
             return report
+    if hasattr(provider,'fetch_selection_daily_reach'):
+        try:
+            daily=provider.fetch_selection_daily_reach(account,list(frame.ad_id),start,end)
+            if daily:report.setdefault('daily_reach_metrics',[]).append(daily)
+        except AppError:
+            report.setdefault('overview_warnings',[]).append('每日去重觸及未取得；不相加廣告觸及代替。')
     selections = [frame]
     for kind in ('曝光', '流量', '互動', '轉換'):
         mask = [activity_type(r) == kind for r in frame.to_dict('records')]
@@ -54,3 +60,17 @@ def fetch_overview_account(account, provider, start, end, settings, selected='al
         except AppError:
             report.setdefault('overview_warnings', []).append('部分廣告類型的整段觸及未取得；不以人數相加替代。')
     return report
+
+
+def daily_reach_for(frame,reports,period):
+    if frame.empty or 'ad_id' not in frame or set(frame.platform)!={'meta'} or frame.account_key.nunique()!=1:return None
+    ids=sorted(set(str(x) for x in frame.ad_id))
+    signature=lambda rows:{(str(r['ad_id']),str(r['date'])) for r in rows}
+    for report in reports:
+        if report.get('account_key')!=frame.account_key.iloc[0]:continue
+        whole=[r for r in report['rows'] if str(r['ad_id']) in ids]
+        if signature(whole)!=signature(frame.to_dict('records')):continue
+        for item in report.get('daily_reach_metrics',[]):
+            if sorted(item['ad_ids'])==ids and (item['since'],item['until'])==tuple(map(str,period)):
+                return item['values']
+    return None
