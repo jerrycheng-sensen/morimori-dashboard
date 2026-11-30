@@ -15,7 +15,7 @@ ICONS = {
 
 def stylesheet():
     assets = Path(__file__).resolve().parents[1] / 'assets'
-    return '<style>' + (assets / 'dashboard.css').read_text(encoding='utf-8') + '\n' + (assets / 'workspace.css').read_text(encoding='utf-8') + '</style>'
+    return '<style>' + (assets / 'dashboard.css').read_text(encoding='utf-8') + '\n' + (assets / 'workspace.css').read_text(encoding='utf-8') + '\n' + (assets / 'interface.css').read_text(encoding='utf-8') + '</style>'
 
 
 def icon_svg(name='chart'):

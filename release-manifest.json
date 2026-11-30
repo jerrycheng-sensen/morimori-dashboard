@@ -111,6 +111,14 @@
     "tests/test_vault.py",
     "tools/check_release.py",
     "mori/overview_benchmarks.py",
-    "tests/test_overview_benchmarks.py"
+    "tests/test_overview_benchmarks.py",
+    "assets/mori-meat-glyph.svg",
+    "assets/brand-intro.html",
+    "assets/brand-intro.css",
+    "assets/interface.css",
+    "assets/interface-motion.js",
+    "mori/interface.py",
+    "tests/test_interface.py",
+    "tests/interface_motion.test.mjs"
   ]
 }

@@ -1,6 +1,6 @@
 [theme]
 primaryColor = "#17421E"
-backgroundColor = "#edf3ef"
+backgroundColor = "#EAF0EB"
 secondaryBackgroundColor = "#ffffff"
 textColor = "#173426"
 font = "'Microsoft JhengHei', 'Microsoft JhengHei UI', '微軟正黑體', sans-serif"
@@ -17,7 +17,7 @@ showErrorDetails = false
 font = "'Microsoft JhengHei', 'Microsoft JhengHei UI', '微軟正黑體', sans-serif"
 headingFont = "'Microsoft JhengHei', 'Microsoft JhengHei UI', '微軟正黑體', sans-serif"
 codeFont = "'Microsoft JhengHei', 'Microsoft JhengHei UI', '微軟正黑體', sans-serif"
-primaryColor = "#BCA171"
-backgroundColor = "#11392D"
+primaryColor = "#DCE8D7"
+backgroundColor = "#17421E"
 secondaryBackgroundColor = "#17421E"
 textColor = "#DCE8D7"

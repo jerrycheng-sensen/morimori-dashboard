@@ -2,6 +2,8 @@ export default function({parentElement,data,setStateValue}) {
   const root=parentElement, q=id=>root.querySelector('#'+id), panel=q('range-panel'), trigger=q('range-trigger');
   const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
   const parse=s=>new Date(s+'T12:00:00');
+  panel.classList.toggle('mori-calendar-reduced',Boolean(data.reduced));
+  trigger.style.transition=data.reduced?'none':'';
   const initial=data.initial;
   let chosen={...initial}, draft={...initial}, cursor=parse(initial.start), selectingEnd=false;
   q('range-value').textContent=initial.start.replaceAll('-','/')+' — '+initial.end.replaceAll('-','/');

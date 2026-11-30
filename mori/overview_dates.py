@@ -68,7 +68,7 @@ def date_picker(today, project_period=None, project_id='all'):
         validate_range(current,today)
         initial=current
     result=calendar_component()(key=component_key,
-        data={'today':str(today),'initial':initial,'presets':ranges},
+        data={'today':str(today),'initial':initial,'presets':ranges,'reduced':st.session_state.get('appearance_reduce_motion',False)},
         default={'selection':initial},on_selection_change=lambda: None,
         width='stretch',height='content')
     selection=result.selection or initial

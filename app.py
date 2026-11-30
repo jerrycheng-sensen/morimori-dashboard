@@ -90,8 +90,8 @@ demo = str(secret("DEMO_MODE", "false")).lower() == "true"
 if demo:
     st.warning("示範模式｜以下為人工建立的示例，未串接真實廣告帳號、不儲存設定、不發送 LINE。")
 
-logo_svg = base64.b64encode((ASSETS / "mori-logo-white.svg").read_bytes()).decode()
-st.sidebar.markdown(f'<div class="mori-brand"><img alt="森森燒肉正式 Logo" src="data:image/svg+xml;base64,{logo_svg}"><span>廣告智慧儀表板</span></div>', unsafe_allow_html=True)
+from mori.interface import brand_html, motion_preferences, render_motion
+st.sidebar.markdown(brand_html(),unsafe_allow_html=True)
 
 pending_overview_budget = st.session_state.pop('overview_budget_target', None)
 if pending_overview_budget:
@@ -111,10 +111,12 @@ if st.session_state.get('last_navigation_page') != page:
     st.session_state.last_navigation_page = page
 st.sidebar.caption("台灣時間 " + datetime.now(TAIPEI).strftime("%Y/%m/%d %H:%M"))
 with st.sidebar.expander("系統資訊與外觀"):
-    st.caption("系統版本：2026.11.30.69")
+    st.caption("系統版本：2026.11.30.70")
+    motion_preferences()
     logo = st.file_uploader("品牌 Logo（此次瀏覽使用）", type=["png", "jpg", "jpeg"])
     if logo:
         st.image(logo, width=180)
+render_motion(page)
 if page == '專案預算':
     render_budget_heading()
 elif page != '數據總覽':

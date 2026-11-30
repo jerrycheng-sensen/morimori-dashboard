@@ -52,3 +52,12 @@ footer{align-items:flex-start;flex-direction:column}
 footer>div{width:100%;justify-content:flex-end}
 }
 
+
+/* Match the shared glass workspace while retaining the calendar's native controls. */
+#range-trigger{border-radius:12px;border-color:#d6e1d3;box-shadow:0 1px 2px #173e2803;transition:border-color .18s ease,box-shadow .18s ease;}
+#range-trigger:hover{border-color:#aac5a3;box-shadow:0 3px 10px #173e2809;}
+#range-panel{border-radius:18px;border-color:#dce5d8;background:#fffffffa;box-shadow:0 18px 60px #102f2524;backdrop-filter:blur(18px);}
+#range-panel:popover-open{animation:mori-calendar-in .18s cubic-bezier(.22,1,.36,1);}
+@keyframes mori-calendar-in{from{opacity:.2;translate:0 5px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){#range-panel:popover-open{animation:none}#range-trigger{transition:none}}
+#range-panel.mori-calendar-reduced:popover-open{animation:none!important;}
