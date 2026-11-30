@@ -111,7 +111,7 @@ if st.session_state.get('last_navigation_page') != page:
     st.session_state.last_navigation_page = page
 st.sidebar.caption("台灣時間 " + datetime.now(TAIPEI).strftime("%Y/%m/%d %H:%M"))
 with st.sidebar.expander("系統資訊與外觀"):
-    st.caption("系統版本：2026.11.30.67")
+    st.caption("系統版本：2026.11.30.68")
     logo = st.file_uploader("品牌 Logo（此次瀏覽使用）", type=["png", "jpg", "jpeg"])
     if logo:
         st.image(logo, width=180)
@@ -149,7 +149,7 @@ else:
         st.stop()
 
 
-def save_settings(updated, notice=None, rule_id=None, keep_budget_view=False):
+def save_settings(updated, notice=None, rule_id=None, keep_budget_view=False, keep_overview_view=False):
     try:
         from mori.budget_ledger import protect_history
         protect_history(settings, updated)
@@ -158,7 +158,8 @@ def save_settings(updated, notice=None, rule_id=None, keep_budget_view=False):
             st.session_state.demo_settings = validated
         else:
             store.write("settings.json", validated, settings_sha)
-        st.session_state.pop("report_view", None)
+        if not keep_overview_view:
+            st.session_state.pop("report_view", None)
         if not keep_budget_view:
             st.session_state.pop("budget_view", None)
         st.session_state.save_notice = (notice or "設定已儲存。") if not demo else "示範設定已更新，僅保留在這次預覽。"
@@ -238,7 +239,7 @@ if page == "數據總覽":
                         'previous_period': tuple(map(str, earlier))}
             @st.fragment
             def overview_fragment(view):
-                render_overview(view, keys, period, settings, names, account_by_key)
+                render_overview(view, keys, period, settings, names, account_by_key, save_settings=save_settings)
             overview_fragment(st.session_state.get("report_view"))
 
 elif page == "帳號與串接":

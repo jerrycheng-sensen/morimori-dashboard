@@ -408,20 +408,24 @@ def test_overview_redesign_comparison_and_local_filters_reuse_loaded_snapshot(mo
     monkeypatch.setenv('DEMO_MODE','true')
     app = AppTest.from_file(APP, default_timeout=15).run()
     assert not app.exception
-    assert app.selectbox(key='overview_period_preset').value == '近 7 天'
+    assert app.session_state['overview_period_preset'] == '過去 7 天'
     app.button(key='overview_read').click().run()
     assert not app.exception
     view = app.session_state['report_view']
-    assert view['comparison'] and len(view['previous_reports']) == 2
+    assert not view['comparison'] and not view['previous_reports']
     assert view['loaded_keys'] == ['demo_meta','demo_google']
-    assert any('Meta 訂位' in str(m.proto) and 'mori-overview-card' in str(m.proto) for m in app.get('html'))
-    assert any('Google Ads 訂位' in str(m.proto) and 'mori-overview-card' in str(m.proto) for m in app.get('html'))
-    app.radio(key='overview_platform').set_value('meta').run()
+    assert any('廣告訂位' in str(m.proto) and 'mori-overview-card' in str(m.proto) for m in app.get('html'))
+    assert any('預估營收' in str(m.proto) and 'mori-overview-card' in str(m.proto) for m in app.get('html'))
+    app.radio(key='overview_type_meta').set_value('全部').run()
     assert not app.exception
     assert app.session_state['report_view'] == view
     app.selectbox(key='overview_trend_metric').set_value('cpa').run()
     assert not app.exception and app.session_state['report_view'] == view
-    app.selectbox(key='overview_period_preset').set_value('昨天').run()
+    from datetime import datetime,timedelta
+    from mori.core import TAIPEI
+    yesterday=str(datetime.now(TAIPEI).date()-timedelta(days=1))
+    app.session_state['overview_calendar_all']={'selection':{'start':yesterday,'end':yesterday,'label':'昨天'}}
+    app.run()
     assert not app.exception and app.session_state['report_view'] == view
     assert any('查詢條件已變更' in x.value for x in app.warning)
 

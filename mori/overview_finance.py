@@ -1,0 +1,82 @@
+"""Project-scoped attributed-booking scenarios, never audited revenue or profit."""
+from decimal import Decimal, InvalidOperation
+
+from mori.core import AppError
+from mori.overview_data import project_groups, project_slice
+from mori.overview_tables import numeric
+
+DEFAULTS = {'ticket':'1250','party_size':'3','cancel_rate':'0.33','margin':'0.08',
+            'margin_basis':'after_ads','meta_fee':'0.03','google_fee':'0','vat':'0.05'}
+
+
+def finance_config(raw=None):
+    if raw is not None and not isinstance(raw,dict): raise AppError('專案營收假設格式不正確。')
+    cfg={**DEFAULTS,**(raw or {})}
+    try:
+        for key in DEFAULTS.keys()-{'margin_basis'}:
+            value=Decimal(str(cfg[key]))
+            if not value.is_finite(): raise ValueError()
+            if key in ('ticket','party_size') and value<=0: raise ValueError()
+            if key in ('cancel_rate','meta_fee','google_fee','vat') and not 0<=value<=1: raise ValueError()
+            if key=='margin' and not -1<=value<=1: raise ValueError()
+            cfg[key]=str(value)
+    except (InvalidOperation,ValueError,TypeError,KeyError):
+        raise AppError('營收假設需為有效數字；客單與人數大於零，比例需在有效範圍。') from None
+    if cfg['margin_basis'] not in ('before_ads','after_ads','unconfirmed'):
+        raise AppError('請指定廣告前或廣告後的利潤率口徑。')
+    return cfg
+
+
+def validate_finance_configs(settings):
+    configs=settings.get('overview_economics',{})
+    if not isinstance(configs,dict): raise AppError('專案營收設定格式不正確。')
+    for key,value in configs.items():
+        if not isinstance(key,str) or not key: raise AppError('專案營收設定缺少代號。')
+        finance_config(value)
+
+
+def project_config(settings,project_id):
+    return finance_config(settings.get('overview_economics',{}).get(project_id or 'all'))
+
+
+def scenario(spend,bookings,platform,cfg):
+    cfg=finance_config(cfg);D=lambda key:Decimal(cfg[key])
+    spend=Decimal(str(spend))
+    fee=spend*D('meta_fee' if platform=='meta' else 'google_fee')
+    tax=(spend+fee)*D('vat');cost=spend+fee+tax
+    revenue=None if bookings is None else Decimal(str(bookings))*D('ticket')*D('party_size')*(1-D('cancel_rate'))
+    profit=None
+    if revenue is not None and cfg['margin_basis']!='unconfirmed':
+        profit=revenue*D('margin')-(cost if cfg['margin_basis']=='before_ads' else 0)
+    return {'spend':spend,'bookings':None if bookings is None else Decimal(str(bookings)),
+            'fee':fee,'tax':tax,'full_cost':cost,'revenue':revenue,'profit':profit}
+
+
+def financial_summary(frame,settings,project_id=None,period=None):
+    groups=project_groups(settings)
+    owners={index:[] for index in frame.index}
+    if project_id and project_id!='all':
+        owners={index:[project_id] for index in frame.index}
+    elif period:
+        for gid,group in groups.items():
+            part,issue=project_slice(frame,group['plans'],period,settings)
+            if not issue:
+                for index in part.index: owners[index].append(gid)
+    records=[];used={};issues=set()
+    for index,row in frame.iterrows():
+        ids=owners[index]
+        ambiguous=len(ids)>1
+        key=ids[0] if len(ids)==1 else 'all'
+        cfg=project_config(settings,key);used[key]=cfg
+        spend=numeric(row.get('spend_raw'))
+        if spend is None:spend=numeric(row['spend'])
+        r=scenario(spend,numeric(row.get('conversions')),row.platform,cfg)
+        if ambiguous:
+            r['revenue']=r['profit']=None;issues.add('部分廣告同時符合多個專案，營收與獲利暫不加總。')
+        if cfg['margin_basis']=='unconfirmed':issues.add('尚有專案未確認利潤率口徑。')
+        records.append({**r,'date':str(row.date),'platform':row.platform,'project_id':key})
+    def aggregate(items):
+        return {key:(None if not items or any(r[key] is None for r in items) else sum((r[key] for r in items),Decimal(0)))
+                for key in ('spend','bookings','fee','tax','full_cost','revenue','profit')}
+    return {'total':aggregate(records),'platforms':{p:aggregate([r for r in records if r['platform']==p]) for p in ('meta','google')},
+            'rows':records,'configs':used,'issues':sorted(issues)}

@@ -108,33 +108,24 @@ def overview_controls(names, settings=None):
             st.session_state.overview_query_project = 'all'
         a, b, c, d = st.columns([2.2, 1.3, 1, .9], vertical_alignment='bottom')
         selected = a.selectbox('專案', options, format_func=lambda k: '全部帳號成效' if k == 'all' else groups[k]['name'], key='overview_query_project')
-        presets = ['近 7 天', '昨天', '近 30 天', '近 90 天', '本月', '專案完整走期', '自訂日期']
-        preset = b.selectbox('查詢期間', presets, key='overview_period_preset')
+        from mori.overview_dates import date_picker
+        today = datetime.now(TAIPEI).date()
+        plans=groups[selected]['plans'] if selected!='all' else []
+        project_period=(min(p['start'] for p in plans),max(p['end'] for p in plans)) if plans else None
+        with b:
+            period=date_picker(today,project_period,selected)
         read = c.button('讀取數據', type='primary', icon=':material/refresh:', key='overview_read',width='stretch')
         with d.popover('查詢設定', icon=':material/tune:', width='stretch'):
             keys = st.multiselect('廣告帳號', list(names), default=list(names), format_func=names.get, key='overview_accounts')
-            compare = st.checkbox('與前期比較', value=True, help='與前一個相同天數期間比較。', key='overview_compare')
-            st.toggle('含服務費與稅', value=False, key='overview_cash')
-            st.caption('預設為後台未稅花費；Meta 另計儲值費及稅，Google 另計稅。')
+            st.toggle('明細含服務費與稅', value=False, key='overview_cash')
+            st.caption('首頁廣告花費與 CPA 固定為後台未稅；淨利依本檔設定計算，廣告後淨利率不重複扣成本。')
         st.session_state.overview_query_has_cash = True
-        today = datetime.now(TAIPEI).date()
-        yesterday = today - timedelta(days=1)
-        if preset == '專案完整走期' and selected != 'all':
-            plans = groups[selected]['plans']
-            period = (date.fromisoformat(min(p['start'] for p in plans)), min(today, date.fromisoformat(max(p['end'] for p in plans))))
+        if selected != 'all':
             keys = [k for k in keys if k in {p['account_key'] for p in plans}]
-        elif preset == '專案完整走期':
-            st.info('請先選擇專案；目前暫列近 7 天。')
-            period = (today-timedelta(days=7), yesterday)
-        elif preset == '自訂日期':
-            period = st.date_input('查詢區間（依各廣告帳號時區）', (today-timedelta(days=7), yesterday), max_value=today, key='overview_custom_period')
-        else:
-            start = yesterday if preset == '昨天' else today.replace(day=1) if preset == '本月' else today-timedelta(days=90 if preset == '近 90 天' else 30 if preset == '近 30 天' else 7)
-            period = (start, max(start, yesterday))
         if len(period) == 2:
             days = (period[1] - period[0]).days + 1
             st.caption(f'{period[0]:%Y/%m/%d} — {period[1]:%Y/%m/%d} · {days} 天 · {len(keys)} 個帳號')
-    return keys, period, compare, read
+    return keys, period, False, read
 
 
 def report_frame(reports):
@@ -198,11 +189,11 @@ def platform_logo(platform):
     return f'<img alt="{PLATFORMS[platform]} Logo" src="data:image/svg+xml;base64,{data}">'
 
 
-def render_report(view, keys, period, settings, names, account_by_key):
+def render_report(view, keys, period, settings, names, account_by_key, save_settings=None):
     st.html(stylesheet())
     with st.container(key='overview_workspace'):
         from mori.overview_workspace import render_workspace
-        render_workspace(view, keys, period, settings, names, account_by_key)
+        render_workspace(view, keys, period, settings, names, account_by_key, save_settings=save_settings)
 
 
 OVERVIEW_CSS = CSS

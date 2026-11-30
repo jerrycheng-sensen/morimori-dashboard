@@ -102,7 +102,7 @@ render_report(st.session_state.view,['m','g'],('2026-11-16','2026-11-16'),st.ses
     body = ''.join(m.proto.body for m in app.get('html') if 'mori-stat-grid' in m.proto.body)
     cards = re.findall(r'<article class="mori-overview-card[^\"]*">.*?</article>', body)
     assert len(cards)==4
-    assert '廣告總投入' in cards[0] and '$120' not in cards[0]
-    assert 'Meta 訂位' in cards[1] and '>2<' in cards[1]
-    assert 'Google Ads 訂位' in cards[2] and '—' in cards[2] and '>0<' not in cards[2]
+    assert '廣告花費' in cards[0] and 'class="mori-stat-value">—' in cards[0] and 'Meta $120' in cards[0]
+    assert '廣告訂位' in cards[1] and 'Meta 2' in cards[1] and 'Google —' in cards[1]
+    assert '預估營收' in cards[2] and '—' in cards[2] and '>0<' not in cards[2]
     assert any('資料未完整' in m.value or '尚未完整' in m.value for m in app.error)

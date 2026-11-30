@@ -1,0 +1,12 @@
+<div class="range-control">
+  <span class="range-label" id="range-label">查詢期間</span>
+  <button id="range-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="range-label range-value"><span id="range-value"></span><span aria-hidden="true">⌄</span></button>
+</div>
+<section id="range-panel" popover="auto" role="dialog" aria-label="選擇查詢期間">
+  <div class="range-layout"><nav id="range-presets" aria-label="快捷期間"></nav><div class="range-main">
+    <div class="range-inputs"><label>開始日期<input id="range-start" type="date"></label><label>結束日期<input id="range-end" type="date"></label></div>
+    <div class="range-nav"><button id="range-prev" type="button" aria-label="上一個月">‹</button><div><select id="range-month" aria-label="月份"></select><select id="range-year" aria-label="年份"></select></div><button id="range-next" type="button" aria-label="下一個月">›</button></div>
+    <div class="range-months"><div id="range-calendar"></div><div id="range-calendar-next"></div></div>
+    <p id="range-error" role="alert"></p><footer><span id="range-summary"></span><div><button id="range-cancel" type="button">取消</button><button id="range-apply" type="button">套用日期</button></div></footer>
+  </div></div>
+</section>

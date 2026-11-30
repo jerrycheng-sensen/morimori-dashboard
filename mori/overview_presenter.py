@@ -32,14 +32,14 @@ def kpi(label, value, note, *, monetary=False, platform='combined', focus=False,
     display = money(value, platform) if monetary else escape(number(value, 2)) + escape(suffix)
     return ('<article class="mori-overview-card mori-stat'+(' is-primary' if focus else '')+'">'
             '<div class="mori-stat-top"><span>'+escape(label)+'</span>'+icon_svg('budget' if monetary else 'chart')+'</div>'
-            '<strong class="mori-stat-value">'+display+'</strong><div class="mori-stat-bottom"><span>'+escape(note)+'</span>'+sparkline(trend)+'</div></article>')
+            '<strong class="mori-stat-value">'+display+'</strong><div class="mori-stat-bottom"><span>'+'<br>'.join(escape(line) for line in note.split('\n'))+'</span>'+sparkline(trend)+'</div></article>')
 
 
 def allocation(meta, google, *, budget=None, spend=None, period_complete=False):
     meta, google = numeric(meta), numeric(google)
     total = meta + google if meta is not None and google is not None else None
     fraction = float(meta / total * 100) if total and total > 0 else 0
-    legend = ''.join('<div class="mori-allocation-row"><span><i class="'+kind+'"></i>'+label+'</span><strong>'+money(value, platform)+'</strong></div>'
+    legend = ''.join('<div class="mori-allocation-row"><span><i class="'+kind+'"></i>'+label+'</span><strong>'+money(value, platform)+' <small>'+('—' if total is None else number(value / total * 100 if total else 0,1)+'%')+'</small></strong></div>'
         for label,value,kind,platform in [('Meta',meta,'meta','meta'),('Google Ads',google,'google','google')])
     budget, spend = numeric(budget), numeric(spend)
     extra = ''

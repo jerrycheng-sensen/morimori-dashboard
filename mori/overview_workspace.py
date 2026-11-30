@@ -233,6 +233,6 @@ def project_table(frame, groups, view, loaded, settings, cash, cfg):
             st.rerun(scope='app')
 
 
-def render_workspace(view, keys, period, settings, names, account_by_key):
+def render_workspace(view, keys, period, settings, names, account_by_key, save_settings=None):
     from mori.overview_home import render_workspace as render_home
-    return render_home(view, keys, period, settings, names, account_by_key)
+    return render_home(view, keys, period, settings, names, account_by_key, save_settings=save_settings)

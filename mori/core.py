@@ -132,6 +132,8 @@ def validate_settings(data):
     investment_config(model.get('economics'))
     from mori.invoices import validate_invoices
     validate_invoices(data)
+    from mori.overview_finance import validate_finance_configs
+    validate_finance_configs(data)
     return data
 
 

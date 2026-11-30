@@ -1,0 +1,54 @@
+:host{font-family:"Microsoft JhengHei",sans-serif;color:#17392b;color-scheme:light}
+*{box-sizing:border-box}
+button,input,select{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #3281d2;outline-offset:2px}
+.range-label{font-size:16px;font-weight:600;display:block;margin-bottom:8px;color:#3e5a4c}
+#range-trigger{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;background:#fff;border:1px solid #cbd8ce;border-radius:11px;padding:10px 13px;color:#17392b;font-size:16px;text-align:left}
+#range-panel{position:fixed;margin:0;padding:0;background:white;border:1px solid #d0dacf;border-radius:14px;box-shadow:0 16px 54px #17392b28;color:#17392b;max-height:calc(100dvh - 32px);overflow:auto;width:min(790px,calc(100vw - 24px));font-size:16px}
+#range-panel::backdrop{background:transparent}
+.range-layout{display:grid;grid-template-columns:154px 1fr}
+nav{border-right:1px solid #e1e7de;background:#f7f9f5;padding:10px;display:flex;flex-direction:column;gap:2px}
+nav strong{padding:8px 10px;font-size:16px}
+nav button{background:transparent;border:0;padding:10px;text-align:left;color:#354e3d;min-height:44px;border-radius:8px;font-size:16px}
+nav button[aria-pressed=true]{background:#e1eddd;color:#17421e;font-weight:700}
+nav button:hover{background:#ebf1e7}
+.range-main{padding:18px;min-width:0}
+.range-inputs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.range-inputs label{font-size:16px;color:#5c6d61}
+.range-inputs input{width:100%;height:42px;border:1px solid #ccd8cc;background:#fff;border-radius:7px;color:#24432e;margin-top:6px;padding:6px;font-size:16px}
+.range-nav{display:flex;align-items:center;justify-content:space-between;margin:12px 0}
+.range-nav button{height:44px;width:44px;border:0;background:#f2f6ee;border-radius:8px;color:#17421e;font-size:25px}
+.range-nav select{border:0;background:white;min-height:44px;padding:5px;color:#24432e;font-size:17px}
+.range-months{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.month-title{text-align:center;font-size:17px;margin:5px 0 12px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.weekday{text-align:center;color:#68786b;font-size:16px;padding:5px 0}
+.days button{height:44px;width:100%;min-width:0;padding:0;border:0;background:white;border-radius:6px;color:#24432e;font-size:16px}
+.days button:hover{background:#e8f1e2}
+.days button.between{background:#e7efdf;border-radius:0}
+.days button.edge{background:#17421e;color:white;font-weight:700}
+.days button:disabled{color:#bcc4b9;cursor:default}
+.days .blank{height:44px}
+footer{margin-top:12px;padding-top:12px;border-top:1px solid #e2e8dd;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:16px}
+footer>div{display:flex;gap:6px}
+footer button{border:1px solid #ccd8c8;border-radius:8px;min-height:44px;padding:8px 13px;background:white;color:#24432e}
+#range-apply{background:#17421e;color:white;border-color:#17421e}
+#range-error{margin:8px 0;font-size:16px;color:#a33327;min-height:20px}
+#range-error:empty{display:none}
+@media(max-width:650px){.range-layout{grid-template-columns:116px 1fr}
+nav{padding:6px}
+nav button{padding:8px 6px;font-size:16px}
+.range-main{padding:12px}
+.range-months{grid-template-columns:1fr}
+#range-calendar-next{display:none}
+.range-inputs{grid-template-columns:1fr;gap:7px}
+.range-inputs input{margin-top:3px}
+.range-inputs label{font-size:16px}
+.range-inputs input{height:44px}
+.days button{height:44px;font-size:16px}
+.range-nav{margin:7px 0}
+footer{align-items:flex-start;flex-direction:column}
+footer>div{width:100%;justify-content:flex-end}
+}
+

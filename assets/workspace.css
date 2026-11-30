@@ -65,3 +65,17 @@
 .mori-overview-value {font-size:clamp(26px,2.5vw,42px);font-weight:750;font-variant-numeric:tabular-nums;line-height:1.25;overflow-wrap:anywhere;}
 .mori-overview-card p {font-size:16px;line-height:1.6;margin:16px 0 0;opacity:.9;}
 @media(max-width:760px){.mori-overview-card{min-height:0;margin:4px 0 8px;padding:20px;}.mori-overview-value{font-size:32px;}}
+
+/* Overview .68: stable platform lanes and high contrast platform identity. */
+.mori-effects-grid,.mori-effects-grid.two{grid-template-columns:repeat(2,minmax(0,1fr));}
+.mori-allocation{min-height:0;margin:12px 0 20px;}
+.mori-allocation-track{background:#D99A00;}
+.mori-allocation-track>i,.mori-allocation-row i.meta{background:#0866FF;}
+.mori-allocation-row i.google{background:#D99A00;}
+.mori-allocation-row small{font-size:16px;margin-left:12px;color:#53665b;}
+.mori-stat-bottom>span{line-height:1.65;}
+[class*="st-key-overview_lane_meta_"]{border-top:4px solid #0866FF;padding-top:14px;}
+[class*="st-key-overview_lane_google_"]{border-top:4px solid #D99A00;padding-top:14px;}
+.mori-platform-brand.meta{background:#eaf2ff;color:#0866FF;}
+.mori-platform-brand.google{background:#fff6d8;color:#805900;}
+@media(max-width:760px){.mori-stat-grid{grid-template-columns:1fr;}.mori-effects-grid,.mori-effects-grid.two{grid-template-columns:1fr;}.mori-allocation-row{flex-wrap:wrap;}.mori-platform-stats{grid-template-columns:1fr;}.mori-platform-card header{flex-wrap:wrap;}}
