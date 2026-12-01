@@ -42,8 +42,8 @@ def metric_bundle(frame):
     metric = totals(frame)
     impressions = known_sum(frame,'impressions')
     clicks = known_sum(frame,'clicks')
-    field = 'engagements' if set(frame.platform.unique()) == {'meta'} else 'interactions'
-    interaction = known_sum(frame,field)
+    from mori.interaction_metrics import interaction_total
+    interaction = interaction_total(frame)
     return {**metric, 'impressions':impressions,'clicks':clicks,'interactions':interaction,
             'cpm':ratio(metric['spend']*1000,impressions), 'cpc':ratio(metric['spend'],clicks),
             'cpe':ratio(metric['spend'],interaction), 'ctr':ratio(clicks,impressions),
@@ -69,7 +69,7 @@ def comparative_rows(frame, by_campaign=False):
         platform = part.platform.iloc[0]
         kind = part.activity_type.iloc[0]
         metric = metric_bundle(part)
-        main = {'曝光':('CPM','cpm'),'互動':('每次貼文互動成本','cpe'),
+        main = {'曝光':('CPM','cpm'),'互動':('每次互動成本','cpe'),
                 '流量':('連結 CPC','cpc'),'轉換':('訂位 CPA','cpa'),
                 '搜尋':('訂位 CPA','cpa'),'PMax':('訂位 CPA','cpa')}.get(kind,('未分類',None))
         row = {'類型':kind, '幣別':part.currency.iloc[0], '活動數':part[['account_key','campaign_id']].drop_duplicates().shape[0],
@@ -79,6 +79,8 @@ def comparative_rows(frame, by_campaign=False):
                'CTR':display_rate(metric['ctr']), '平台回報訂位':display_number(metric['bookings']),
                '點擊訂位率':display_rate(metric['booking_click_rate']),
                'CPM':metric['cpm'],'互動成本':metric['cpe'],'CPC':metric['cpc'],'訂位 CPA':metric['cpa'], '_platform':platform}
+        if platform != 'meta':
+            for key in ('互動次數','互動率','互動成本'):row.pop(key, None)
         if by_campaign:
             row.update({'活動':str(part.campaign_name.iloc[0]),'活動 ID':str(part.campaign_id.iloc[0]),
                         '_account':part.account_key.iloc[0]})
@@ -176,10 +178,10 @@ def render_activity_comparison(frame, view, full_account_scope, missing_platform
         st.markdown('### '+('Meta｜曝光・互動・流量・轉換' if platform=='meta' else 'Google Ads｜搜尋・PMax'))
         data = comparative_rows(part)
         table = pd.DataFrame([{k:v for k,v in row.items() if not k.startswith('_')} for row in data])
-        money_table(st,table[['類型','活動數','花費','CPM','互動成本','CPC','訂位 CPA']],[platform]*len(table),{'花費','CPM','互動成本','CPC','訂位 CPA'})
+        money_table(st,table[[c for c in ['類型','活動數','花費','CPM','互動成本','CPC','訂位 CPA'] if c in table]],[platform]*len(table),{'花費','CPM','互動成本','CPC','訂位 CPA'})
         st.caption('核心觀察：曝光看 CPM、互動看互動成本、流量看 CPC、轉換看訂位 CPA。' if platform=='meta' else '搜尋與 PMax 分開比較；主要看訂位 CPA，再看 CPC、CPM 與轉換量。')
-        st.caption('Meta：互動為貼文互動，點擊為連結點擊。' if platform=='meta' else 'Google：互動為主要互動（可能為點擊或影片觀看），與 Meta 貼文互動不同，不跨平台直接比較互動率。')
-        with st.expander(('Meta' if platform=='meta' else 'Google Ads')+' 曝光、互動、點擊、訂位與活動明細'):
+        st.caption('Meta：互動次數＝心情／按讚＋留言＋分享＋收藏；不含三秒觀看、ThruPlay 與點擊。' if platform=='meta' else 'Google 不記錄互動次數與互動率；點擊、CPC、CTR 分開呈現。')
+        with st.expander(('Meta' if platform=='meta' else 'Google Ads')+(' 曝光、互動、點擊、訂位與活動明細' if platform=='meta' else ' 曝光、點擊、訂位與活動明細')):
             money_table(st,table,[platform]*len(table),{'主要成本','花費','CPM','互動成本','CPC','訂位 CPA'})
             detailed = comparative_rows(part,True)
             for row in detailed:
@@ -194,7 +196,7 @@ def render_activity_comparison(frame, view, full_account_scope, missing_platform
                 if len(values)==1:
                     st.write('帳號 '+str(report.get('account_name') or key)+'｜本次整段觸及 '+display_number(values[0])+' 人（同帳號、同期間去重）')
     with st.expander('指標計算方式與觸及限制'):
-        st.write('CPM＝花費÷曝光次數×1,000；CPC＝花費÷點擊；CTR＝點擊÷曝光；互動率＝此平台互動次數÷曝光；點擊訂位率＝指定訂位事件÷點擊。各率由合計分子／分母計算，不平均每日百分比。')
+        st.write('CPM＝花費÷曝光次數×1,000；CPC＝花費÷點擊；CTR＝點擊÷曝光；Meta 互動率＝心情／按讚、留言、分享、收藏合計÷Meta 曝光；點擊訂位率＝指定訂位事件÷點擊。各率由合計分子／分母計算，不平均每日百分比。')
         st.write('「點擊訂位率」是本頁自訂口徑，不等同 Google 後台可能以主要互動為分母的轉換率；歸因訂位可能含瀏覽後轉換或跨日回補，不視為同一批點擊的實際漏斗。')
         st.write('觸及人數只使用 API 直接回傳的相同活動／帳號整段資料；不加總每日、跨活動或跨平台人數。Google 搜尋／PMax 本版未讀取可比的去重觸及；專案篩選也不套用整個活動的觸及。未提供時顯示 —。')
         st.write('Meta 依 API 活動目標分類，不以名稱猜測；其他目標或未讀到目標會保留為待分類。轉換類包含銷售與名單目標，訂位仍只計帳號設定的事件。')

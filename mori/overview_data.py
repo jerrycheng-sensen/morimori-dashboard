@@ -127,7 +127,8 @@ def metrics(frame, cash=False, cfg=None):
     cost = sum((Decimal(str(r.get('spend_raw') if pd.notna(r.get('spend_raw')) else r['spend'])) *
                 (factor(r['platform'], cfg) if cash else 1) for r in frame.to_dict('records')), Decimal(0))
     bookings, clicks, impressions = (known_sum(frame, k) for k in ('conversions', 'clicks', 'impressions'))
-    landing, engagement = known_sum(frame, 'landing_views'), known_sum(frame, 'engagements')
+    from mori.interaction_metrics import interaction_total
+    landing, engagement = known_sum(frame, 'landing_views'), interaction_total(frame)
     outbound = known_sum(frame, 'outbound_clicks')
     all_clicks = known_sum(frame, 'all_clicks')
     return {'spend': cost, 'bookings': bookings, 'cpa': divide(cost, bookings),

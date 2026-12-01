@@ -465,8 +465,10 @@ def test_meta_malformed_batch_cannot_shift_names_between_ids():
 def test_meta_overview_classification_engagement_and_direct_period_reach(monkeypatch):
     monkeypatch.setattr('mori.meta_names.refresh_names', lambda *args: None)
     item={'date_start':'2026-11-08','campaign_id':'123','ad_id':'456','objective':'OUTCOME_TRAFFIC',
-          'inline_post_engagement':'12','spend':'50','impressions':'1000','inline_link_clicks':'20',
-          'actions':[{'action_type':'booking','value':'2'}]}
+          'inline_post_engagement':'9999','spend':'50','impressions':'1000','inline_link_clicks':'20',
+          'actions':[{'action_type':'booking','value':'2'},{'action_type':'post_reaction','value':'5'},
+                     {'action_type':'comment','value':'2'},{'action_type':'post','value':'3'},
+                     {'action_type':'onsite_conversion.post_save','value':'2'},{'action_type':'video_view','value':'9000'}]}
     session=Session([Response({'currency':'TWD','timezone_name':'Asia/Taipei'}),Response({'data':[item]}),
                      Response({'data':[{'reach':'900'}]}),Response({'data':[{'campaign_id':'123','reach':'850'}]}),
                      Response({'data':[]}),Response({'data':[]})])
@@ -475,7 +477,9 @@ def test_meta_overview_classification_engagement_and_direct_period_reach(monkeyp
     provider._get=lambda path,params: {} if not path else original_get(path,params)
     report=provider.fetch_overview({**account(),'meta_action_type':'booking'},'2026-11-08','2026-11-08')
     assert report['rows'][0]['campaign_objective']=='OUTCOME_TRAFFIC'
-    assert report['rows'][0]['engagements']==12 and report['rows'][0]['conversions']==2
+    assert report['rows'][0]['meta_interactions']==12 and report['rows'][0]['conversions']==2
+    assert 'engagements' not in report['rows'][0]
+    assert 'inline_post_engagement' not in session.calls[1][2]['params']['fields']
     assert [r['reach'] for r in report['reach_metrics']]==[900,850]
     assert session.calls[2][2]['params']['level']=='account' and session.calls[2][2]['params']['time_increment']=='all_days'
     assert not report['overview_warnings']
@@ -492,13 +496,19 @@ def test_optional_meta_reach_failures_do_not_hide_core_kpis():
     assert len(report['overview_warnings'])==4
 
 
-def test_optional_google_interactions_never_change_cost_or_conversion_totals(monkeypatch):
+def test_google_does_not_query_or_record_interactions_and_keeps_cost_and_bookings(monkeypatch):
     provider=GoogleProvider({'GOOGLE_CLIENT_ID':'id','GOOGLE_CLIENT_SECRET':'secret','GOOGLE_REFRESH_TOKEN':'refresh'})
     base={'rows':[{'campaign_id':'123','date':'2026-11-08','spend_raw':'50.123456','spend':50.123456,'conversions':2.5}],'currency':'TWD'}
     monkeypatch.setattr(provider,'fetch_model',lambda *args:copy.deepcopy(base))
-    monkeypatch.setattr(provider,'query',lambda *args:[{'campaign':{'id':'123'},'segments':{'date':'2026-11-08'},'metrics':{'interactions':'100'}}])
+    queries=[]
+    def query(*args):
+        queries.append(args[-1])
+        assert 'metrics.interactions' not in args[-1]
+        return []
+    monkeypatch.setattr(provider,'query',query)
     result=provider.fetch_overview(account('google'),'2026-11-08','2026-11-08')
-    assert result['campaign_metrics'][0]['interactions']==100
+    assert 'campaign_metrics' not in result
+    assert queries and all('metrics.interactions' not in query for query in queries)
     assert 'interactions' not in result['rows'][0]  # do not multiply campaign metrics across ads
     assert result['rows'][0]['spend_raw']=='50.123456' and result['rows'][0]['conversions']==2.5
     def fail(*args): raise AppError('optional unavailable')

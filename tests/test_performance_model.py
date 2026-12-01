@@ -15,7 +15,7 @@ def data(conversions=(10,18,18)):
         output.append({'account_key':'m','platform':'meta','currency':'TWD','campaign_id':'123',
                        'campaign_name':'同一活動','campaign_objective':'OUTCOME_SALES','channel':'META',
                        'date':str(date(2026,1,1)+timedelta(days=i)),'spend':100*(band+1),
-                       'conversions':conversions[band],'impressions':1000,'clicks':100,'engagements':150})
+                       'conversions':conversions[band],'impressions':1000,'clicks':100,'meta_interactions':150,'meta_interaction_basis':'meta_reactions_comments_shares_saves_v1'})
     return pd.DataFrame(output)
 
 
@@ -35,12 +35,13 @@ def test_metric_ratios_are_weighted_and_missing_values_are_not_zero():
     assert metric['ctr']==Decimal(20)/Decimal(10100)
     assert metric['cpa']==Decimal(500)
     assert metric['booking_click_rate']==Decimal('.1')
-    frame.loc[0,'engagements']=None
+    frame.loc[0,'meta_interactions']=None
     frame.loc[0,'conversions']=None
     metric=metric_bundle(frame)
     assert metric['interactions'] is None and metric['cpe'] is None and metric['booking_click_rate'] is None
     frame['platform']='google';frame['interactions']=[2,3]
-    assert metric_bundle(frame)['interactions']==5
+    assert metric_bundle(frame)['interactions'] is None
+    assert '互動次數' not in comparative_rows(frame)[0]
     assert comparative_rows(frame)[0]['主要觀察']=='未分類'
 
 

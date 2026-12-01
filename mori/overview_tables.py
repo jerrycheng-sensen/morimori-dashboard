@@ -65,9 +65,11 @@ def campaign_shares(frame, reports, period=None):
 def result_metric(frame, m, reach):
     kinds = {activity_type(r) for r in frame.to_dict('records')}
     goals = {str(v) for v in frame.get('optimization_goal', pd.Series(dtype=str)).dropna() if str(v)}
-    if len(kinds) != 1 or len(goals) > 1:
+    if len(kinds) != 1:
         return '不同成果，分開查看', None, None
     kind = next(iter(kinds))
+    if len(goals) > 1 and kind != '互動':
+        return '不同成果，分開查看', None, None
     goal = next(iter(goals), '')
     if kind == '轉換':
         label, value = '訂位（購買）', m['bookings']
@@ -76,15 +78,10 @@ def result_metric(frame, m, reach):
     elif kind == '流量':
         label, value = ('連結點擊', m['clicks']) if goal == 'LINK_CLICKS' else ('連結頁面瀏覽', m['landing'])
     elif kind == '互動':
-        if goal in ('THRUPLAY', 'VIDEO_VIEWS'):
-            label, value = '影片 ThruPlay', known_sum(frame, 'video_thruplays')
-        elif goal in ('POST_ENGAGEMENT', ''):
-            label, value = '貼文互動', m['engagement']
-        else:
-            return '互動目標：' + goal, None, None
+        label, value = '互動次數', m['engagement']
     else:
         return '待分類', None, None
-    if not goal and kind not in ('轉換',):
+    if not goal and kind not in ('轉換', '互動'):
         label += '（參考）'
     return label, value, divide(m['spend'], value)
 
@@ -177,12 +174,19 @@ def performance_rows(frame, reports, period, cash=False, cfg=None, level='campai
             if platform == 'meta':
                 label, value, cost = result_metric(group, m, reach)
                 common.update({'成果類型': label, '成果': value, '每次成果成本': cost,
+                               '互動次數': m['engagement'], '每次互動成本': m['cpe'],
+                               '互動口徑': '心情／按讚＋留言＋分享＋收藏；不含觀看與點擊',
                                '購買次數': m['bookings'], '觸及人數': reach,
                                '頻率': divide(m['impressions'], numeric(reach)),
                                '連外點擊次數': m['outbound_clicks'], '連結頁面瀏覽次數': m['landing'],
                                '全部點擊次數': m['all_clicks'], 'CPC（全部點擊）': m['all_cpc'],
                                'CPC（連結點擊）': m['cpc'], 'CPC（連外點擊）': m['outbound_cpc'],
                                '連外 CTR': m['outbound_ctr'], 'CPM': m['cpm']})
+            if platform == 'meta':
+                from mori.interaction_metrics import normalize_interaction_row, PARTS
+                normalized = pd.DataFrame([normalize_interaction_row(r) for r in group.to_dict('records')])
+                for field, title in zip(PARTS, ('心情／按讚次數','留言次數','分享次數','收藏次數')):
+                    common[title] = known_sum(normalized, field)
             common.update({'曝光次數': m['impressions'], '連結點擊次數' if platform == 'meta' else '點擊次數': m['clicks']})
             if platform == 'google':
                 common.update({'CTR': m['ctr'], 'CPC': m['cpc']})

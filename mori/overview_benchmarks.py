@@ -3,13 +3,14 @@ from datetime import date
 from decimal import Decimal
 import pandas as pd
 from mori.core import AppError
+from mori.interaction_metrics import META_INTERACTION_BASIS
 from mori.overview_data import project_groups,project_slice,metrics,divide
 from mori.project_types import project_type
 from mori.overview_finance import financial_summary,project_config,scenario
 
 ADDITIVE=('spend','bookings','impressions','clicks','landing','engagement','outbound_clicks','all_clicks','video')
 RATIOS={'cpa':('spend','bookings',1),'cpc':('spend','clicks',1),'ctr':('clicks','impressions',1),
-        'cpm':('spend','impressions',1000),'outbound_ctr':('outbound_clicks','impressions',1),
+        'cpe':('spend','engagement',1),'cpm':('spend','impressions',1000),'outbound_ctr':('outbound_clicks','impressions',1),
         'outbound_cpc':('spend','outbound_clicks',1),'all_cpc':('spend','all_clicks',1),'frequency':('impressions','reach',1)}
 
 
@@ -54,12 +55,14 @@ def collect_benchmarks(settings,keys,today,fetch):
             units=[unit(r) for r in part.to_dict('records')]
             output.append({'id':gid,'name':group['name'],'platform':platform,'currency':currency,'start':period[0],'end':period[1],
                            'days':len(days),'metrics':m,'revenue':fin['revenue'],'profit':fin['profit'],'units':units})
-    return {'projects':output,'errors':errors}
+    return {'projects':output,'errors':errors,'meta_interaction_basis':META_INTERACTION_BASIS}
 
 
 def benchmark_values(snapshot,currency,field,settings=None):
+    if field in ('engagement','cpe') and snapshot.get('meta_interaction_basis') != META_INTERACTION_BASIS:return []
     result=[]
     for platform in ('meta','google'):
+        if field in ('engagement','cpe') and platform != 'meta':continue
         entries=[e for e in snapshot.get('projects',[]) if e['currency']==currency and e['platform']==platform]
         units=[tuple(u) for e in entries for u in e.get('units',[])]
         if not entries or len(units)!=len(set(units)):continue
@@ -72,3 +75,4 @@ def benchmark_values(snapshot,currency,field,settings=None):
         else:value=divide(total(field),sum(e['days'] for e in entries))
         if value is not None:result.append({'平台':'Meta' if platform=='meta' else 'Google Ads','value':float(value),'count':len(entries)})
     return result
+

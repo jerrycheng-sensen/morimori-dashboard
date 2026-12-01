@@ -131,7 +131,8 @@ def overview_controls(names, settings=None):
 def report_frame(reports):
     columns = ['account_key', 'platform', 'date', 'campaign_id', 'campaign_name', 'channel', 'currency',
                'spend', 'conversions', 'impressions', 'clicks']
-    rows = [row for report in reports for row in report['rows']]
+    from mori.interaction_metrics import normalize_interaction_row
+    rows = [normalize_interaction_row(row) for report in reports for row in report['rows']]
     return pd.DataFrame(rows) if rows else pd.DataFrame(columns=columns)
 
 
@@ -197,3 +198,4 @@ def render_report(view, keys, period, settings, names, account_by_key, save_sett
 
 
 OVERVIEW_CSS = CSS
+

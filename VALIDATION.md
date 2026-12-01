@@ -200,3 +200,14 @@ Google 第一版僅提供行銷活動層級規則；未移植 Manus AI 聊天與
 - The main workspace is an auto-height, non-shrinking flex item. Its surface expands with all content instead of shrinking to a viewport while children overflow.
 - Tests verify all four hero rings, raw Google conversion precision, integer display, original revenue/profit calculations, unknown/negative compositions and unchanged loaded snapshots.
 - Live visual inspection remains pending: the current computer-use connection reports that its native pipe is unavailable. The automated checks are not a substitute for browser visual acceptance.
+
+
+## 2026.12.01.73 — unified Meta interactions
+
+- Introduced one API-component definition: post_reaction + comment + post + onsite_conversion.post_save. Removed inline_post_engagement from queries and old engagements from normalized views.
+- All Meta benefit summaries, trend/CPE, detail results, comparisons, historical averages and exports use the same definition, including mixed video/image optimization goals.
+- Google no longer queries metrics.interactions or persists its campaign interaction metrics. Google comparison tables omit interaction columns.
+- Legacy raw actions can be recalculated; legacy aggregate-only values remain unknown. Old interaction benchmarks are rejected until refreshed; festival source version is bumped to 8.
+- Added component columns and an interaction definition document for audit. Spend, booking conversion definitions, financial formulas, campaign settings and GTM are unchanged.
+- Tests cover exclusion of large view/click counts, video/image equivalence, invalid/duplicate components, cache migration, Google suppression, weighted CPE and Meta-only trends.
+- Live Meta account/API-versus-Ads-Manager reconciliation was not performed in this environment. Unit and integration fixtures verify code behavior, not exact production attribution totals. Meta's Interactions help page required login; the official Ads Action Stats reference verifies individual component field names.

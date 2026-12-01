@@ -95,7 +95,7 @@ def type_panel(frame, platform, reports, period, cash, cfg):
                     label, result, result_cost = result_metric(scope, m, reach_for(scope, reports, period))
                     st.metric(label, number(result))
                     st.write('每次成果成本 ' + unit_cost(result_cost))
-                    st.caption('影片 ThruPlay ' + number(known_sum(scope, 'video_thruplays')) + '；影片與貼文互動分開，不相加。')
+                    st.caption('影片 ThruPlay ' + number(known_sum(scope, 'video_thruplays')) + '；觀看不計入互動次數。')
                 else:
                     st.metric('平台回報訂位', number(m['bookings']))
                     st.write('訂位 CPA ' + unit_cost(m['cpa']))
@@ -236,3 +236,4 @@ def project_table(frame, groups, view, loaded, settings, cash, cfg):
 def render_workspace(view, keys, period, settings, names, account_by_key, save_settings=None):
     from mori.overview_home import render_workspace as render_home
     return render_home(view, keys, period, settings, names, account_by_key, save_settings=save_settings)
+

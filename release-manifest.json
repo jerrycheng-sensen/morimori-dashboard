@@ -120,6 +120,9 @@
     "mori/interface.py",
     "tests/test_interface.py",
     "tests/interface_motion.test.mjs",
-    "tests/test_overview_layout.py"
+    "tests/test_overview_layout.py",
+    "mori/interaction_metrics.py",
+    "tests/test_interaction_metrics.py",
+    "INTERACTION_METRICS.md"
   ]
 }

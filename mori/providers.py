@@ -10,6 +10,7 @@ import requests
 
 from mori.core import AppError, TAIPEI, conversion_ready, number
 from mori.google_creatives import cost_from_micros
+from mori.interaction_metrics import meta_interaction_fields, normalize_interaction_row, ACTION_TYPES, PARTS
 
 
 def request_json(session, method, url, **kwargs):
@@ -140,8 +141,8 @@ class MetaProvider:
             lookup = {(str(r['ad_id']), r['date']): r for r in objectives['rows']}
             for row in daily['rows']:
                 extra = lookup.get((str(row['ad_id']), row['date']), {})
-                for key in ('campaign_objective', 'engagements', 'landing_views', 'video_thruplays'):
-                    row[key] = extra.get(key)
+                for key in ('campaign_objective', 'meta_interactions', 'meta_interaction_basis', *PARTS, 'landing_views', 'video_thruplays'):
+                    if key in extra:row[key] = extra[key]
         except AppError:
             daily.setdefault('overview_warnings', []).append('活動目標指標未完整取得，類型保留待分類。')
         return daily
@@ -159,6 +160,8 @@ class MetaProvider:
         if report['rows']:
             from mori.meta_names import refresh_names
             refresh_names(self._get, account, report['rows'])
+        if any(row.get('meta_interactions') is None for row in report['rows']):
+            warnings.append('Meta 互動分項未完整取得；互動次數與成本保留空值，不以貼文互動或觀看替代。')
         report['budget_metrics'] = []
         checked = datetime.now(TAIPEI).isoformat(timespec='seconds')
         for scope, field in (('campaign', 'campaign_id'), ('adset', 'adset_id')):
@@ -306,7 +309,7 @@ class MetaProvider:
                   "time_range": json.dumps({"since": start, "until": end}), "time_increment": "all_days" if budget else 1,
                   "use_unified_attribution_setting": "true", "action_report_time": "impression", "limit": 500}
         if overview:
-            params['fields'] += ',objective,inline_post_engagement,video_thruplay_watched_actions,outbound_clicks,clicks'
+            params['fields'] += ',objective,video_thruplay_watched_actions,outbound_clicks,clicks'
         if budget:
             params['fields'] = 'date_start,date_stop,campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend'
         rows, seen_cursors = [], set()
@@ -328,7 +331,14 @@ class MetaProvider:
                         raise AppError('Meta 未回傳有效花費，未當成零值。') from None
                     if not cost.is_finite() or cost < 0:
                         raise AppError('Meta 回傳非有效或負數花費，已停止加總。')
-                actions = {x["action_type"]: number(x.get("value")) for x in item.get("actions", [])}
+                actions = {}
+                for entry in item.get("actions", []):
+                    try:
+                        actions[entry["action_type"]] = number(entry.get("value"))
+                    except (AppError, TypeError, ValueError):
+                        if entry.get("action_type") not in ACTION_TYPES:
+                            raise
+                        # Malformed optional interaction data must not hide spend/bookings.
                 values = {x["action_type"]: number(x.get("value")) for x in item.get("action_values", [])}
                 rows.append({"account_key": account["key"], "platform": "meta", "date": item["date_start"],
                              "campaign_id": item.get("campaign_id"), "campaign_name": item.get("campaign_name", ""),
@@ -341,12 +351,12 @@ class MetaProvider:
                              "available_actions": sorted(actions)})
                 if not budget:
                     rows[-1]['actions_raw'] = {x['action_type']:str(x.get('value','0')) for x in item.get('actions',[])}
+                    rows[-1].update(meta_interaction_fields(item.get('actions', [])))
                     rows[-1]['spend_raw'] = item.get('spend')
                     rows[-1]['conversion_raw'] = next((x.get('value') for x in item.get('actions', []) if x.get('action_type') == action), '0') if action else None
                 if overview:
                     rows[-1].update(campaign_objective=item.get('objective', ''),
                                     all_clicks=number(item.get('clicks', 0)),
-                                    engagements=number(item.get('inline_post_engagement', 0)),
                                     landing_views=actions.get('landing_page_view', 0.),
                                     outbound_clicks=sum(number(v.get('value')) for v in item.get('outbound_clicks', [])),
                                     video_thruplays=sum(number(v.get('value')) for v in item.get('video_thruplay_watched_actions', [])))
@@ -556,20 +566,9 @@ class GoogleProvider:
         for row in report['rows']:
             row['attribution_detail'] = True
         report['overview_warnings'] = []
-        try:
-            rows = self.query(account, "SELECT campaign.id, segments.date, metrics.interactions FROM campaign WHERE "
-                              + f"segments.date BETWEEN '{start}' AND '{end}'")
-            interactions = {}
-            for row in rows:
-                key = (str(row['campaign']['id']), row['segments']['date'])
-                if key in interactions:
-                    raise AppError('主要互動資料回傳重複，暫不使用。')
-                interactions[key] = number(row.get('metrics', {}).get('interactions'))
-            # Keep campaign metrics separate: copying them to every ad multiplies totals.
-            report['campaign_metrics'] = [{'campaign_id': cid, 'date': day, 'interactions': value}
-                                          for (cid, day), value in interactions.items()]
-        except AppError:
-            report['overview_warnings'].append('Google 主要互動資料未完整讀取；基本花費與訂位仍可查看。')
+        # Google interactions are intentionally not queried or persisted.
+        report.pop('campaign_metrics', None)
+        report['rows'] = [normalize_interaction_row(row) for row in report['rows']]
         try:
             share_rows = self.query(account, "SELECT campaign.id, segments.date, metrics.impressions, metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share FROM campaign WHERE "
                                     + f"segments.date BETWEEN '{start}' AND '{end}' AND campaign.advertising_channel_type = 'SEARCH'")
@@ -720,3 +719,4 @@ def provider_for(account, credentials, session=None):
     if account["platform"] == "google":
         return GoogleProvider(credentials, session)
     raise AppError("不支援的廣告平台。")
+

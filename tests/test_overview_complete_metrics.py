@@ -75,10 +75,12 @@ def test_shared_budget_appears_once_and_not_multiplied_by_children():
     assert '另一活動' in rows[0]['活動']
 
 
-def test_mixed_optimization_goals_are_not_added_as_one_result():
+def test_interaction_result_uses_one_definition_even_for_mixed_video_optimization_goals():
     frame = sample().assign(campaign_objective='OUTCOME_ENGAGEMENT', optimization_goal=['THRUPLAY', 'POST_ENGAGEMENT'])
+    frame['meta_interactions']=[12,8]
+    frame['meta_interaction_basis']='meta_reactions_comments_shares_saves_v1'
     label, value, cost = result_metric(frame, metrics(frame), None)
-    assert value is None and cost is None and '不同成果' in label
+    assert value==20 and cost==20 and label=='互動次數'
 
 
 def test_google_queries_keep_pmax_budget_loss_out_and_parse_current_budget_micros():
@@ -143,3 +145,4 @@ render_workspace(st.session_state.view,['m','g'],('2026-10-01','2026-10-02'),{},
     assert {'活動完整指標', '基本需求承接實績', '目前預算設定', '整段搜尋曝光占比'} <= set(workbook.sheetnames)
     app.radio(key='overview_type_google').set_value('全部').run()
     assert not app.exception and app.session_state['view'] == view
+

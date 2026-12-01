@@ -21,3 +21,11 @@
 - Use real Streamlit controls with visible keyboard focus. Test desktop and narrow layouts when preview is available, using explicitly labelled synthetic data; never insert demo figures into production failures.
 
 - Inject styles with `st.html`, not Markdown concatenations of multiple style blocks. Keep decorative icons out of accessible control names.
+
+# Interaction metric definition (2026-12-01)
+
+- Meta interaction counts are the sum of Ads Insights actions post_reaction, comment, post and onsite_conversion.post_save. Use mori.interaction_metrics as the single definition.
+- Never substitute inline_post_engagement, post_engagement, page_engagement, clicks, photo views, 3-second video plays or ThruPlay for interactions.
+- The Meta engagement benefit uses this count and matching spend/count CPE regardless of video or image format and optimization goal.
+- Do not query, persist or display Google Ads interactions as an engagement benefit. Keep Google clicks/CPC/CTR separately.
+- Old snapshots need original action components for recomputation; otherwise show unknown. Require the new definition marker for historical interaction averages.

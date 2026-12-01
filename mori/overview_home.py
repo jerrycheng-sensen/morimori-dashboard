@@ -22,7 +22,7 @@ def trend_chart(frame,cfg,cash,suffix='',finance=None,benchmarks=None,settings=N
     from mori.overview_loading import daily_reach_for
     choices={'overview':'花費與訂位 · 同時看','spend':'廣告花費','bookings':'廣告訂位','revenue':'預估營收','profit':'預估淨利',
              'cpa':'CPA','impressions':'曝光','clicks':'點擊','cpc':'CPC','ctr':'CTR','cpm':'CPM',
-             'landing':'Meta 頁面瀏覽','engagement':'Meta 貼文互動','outbound_clicks':'Meta 連外點擊','outbound_ctr':'Meta 連外 CTR','outbound_cpc':'Meta 連外 CPC','all_clicks':'Meta 所有點擊','all_cpc':'Meta 所有 CPC','video':'Meta 影片 ThruPlay','reach':'Meta 每日觸及','frequency':'Meta 每日頻率'}
+             'landing':'Meta 頁面瀏覽','engagement':'Meta 互動次數','cpe':'Meta 每次互動成本','outbound_clicks':'Meta 連外點擊','outbound_ctr':'Meta 連外 CTR','outbound_cpc':'Meta 連外 CPC','all_clicks':'Meta 所有點擊','all_cpc':'Meta 所有 CPC','video':'Meta 影片 ThruPlay','reach':'Meta 每日觸及','frequency':'Meta 每日頻率'}
     daily_reach=daily_reach_for(frame[frame.platform=='meta'],reports or [],period) if period else None
     with st.container(key='overview_trend_panel'+suffix):
         columns=st.columns([2,1],vertical_alignment='center')
@@ -32,9 +32,10 @@ def trend_chart(frame,cfg,cash,suffix='',finance=None,benchmarks=None,settings=N
         st.caption('先看每天花了多少，再看取得多少訂位；兩張圖日期一致、刻度分開。' if selected=='overview' else '實線看每日變化，淡色虛線對照歷史檔期平均。')
         plots=[];guides=[]
         for field in fields:
-            monetary=field in ('spend','revenue','profit','cpa','cpc','cpm','all_cpc','outbound_cpc')
+            monetary=field in ('spend','revenue','profit','cpa','cpc','cpm','all_cpc','outbound_cpc','cpe')
             values=[]
             for (platform,day),part in frame.groupby(['platform','date']):
+                if field in ('engagement','cpe') and platform != 'meta':continue
                 if field in ('revenue','profit'):
                     rows=[r[field] for r in (finance or {}).get('rows',[]) if r['platform']==platform and r['date']==str(day)]
                     value=None if not rows or any(v is None for v in rows) else sum(rows)
@@ -78,7 +79,7 @@ def trend_chart(frame,cfg,cash,suffix='',finance=None,benchmarks=None,settings=N
             if not baseline:
                 guides.append('<span>'+escape(choices[field])+'：歷史平均尚未完整取得</span>')
             plots.append(spec)
-        st.html('<div class="mori-trend-guide"><span><i style="--line:#0866FF"></i>Meta · 每日實際</span><span><i style="--line:#D99A00"></i>Google Ads · 每日實際</span></div>')
+        st.html('<div class="mori-trend-guide"><span><i style="--line:#0866FF"></i>Meta · 每日實際</span>'+('' if selected in ('engagement','cpe') else '<span><i style="--line:#D99A00"></i>Google Ads · 每日實際</span>')+'</div>')
         for spec in plots:
             # Native stretch sizing belongs to each layer chart, not a fixed-width concat.
             spec['autosize']={'type':'fit-x','contains':'padding'}
@@ -105,7 +106,7 @@ def render_effects(frame,platform,reports,period,cash,cfg):
             cards.append(outcome_card(kind,'',None,None,[],True));continue
         m=metrics(scope,cash,cfg);reach=reach_for(scope,reports,period) if platform=='meta' else None
         label,value={'曝光':('曝光次數',m['impressions']),'流量':('連結頁面瀏覽',m['landing']),
-                     '互動':('貼文互動',m['engagement'])}.get(kind,('平台回報訂位',m['bookings']))
+                     '互動':('互動次數',m['engagement'])}.get(kind,('平台回報訂位',m['bookings']))
         def share(field):
             pct=divide(None if m[field] is None else m[field]*100,total[field])
             return '占平台 '+number(pct,1)+'%' if pct is not None else '平台占比未取得'
@@ -120,9 +121,11 @@ def render_effects(frame,platform,reports,period,cash,cfg):
             items.extend([('觸及人數',number(reach),'整段去重，不能跨活動相加'),
                 ('頻率',number(divide(m['impressions'],reach),2),'曝光 ÷ 觸及'),('連結頁面瀏覽',number(m['landing']),''),
                 ('連外點擊',number(m['outbound_clicks']),''),('連外 CTR',number(None if m['outbound_ctr'] is None else m['outbound_ctr']*100,2)+'%' if m['outbound_ctr'] is not None else '—',''),
-                ('貼文互動',number(m['engagement']),''),('影片 ThruPlay',number(known_sum(scope,'video_thruplays')),'不與貼文互動相加')])
+                ('互動次數',number(m['engagement']),'心情／按讚＋留言＋分享＋收藏'),('每次互動成本',money_text(m['cpe']),'花費 ÷ 互動次數'),('影片 ThruPlay',number(known_sum(scope,'video_thruplays')),'不計入互動次數')])
         else:
             items.append(('訂位／點擊',number(None if m['booking_click_rate'] is None else m['booking_click_rate']*100,2)+'%' if m['booking_click_rate'] is not None else '—','預約類別轉換率'))
+        if platform=='meta' and kind=='互動':
+            items.insert(0,('每次互動成本',money_text(m['cpe']),'花費 ÷ 互動次數'))
         cards.append(outcome_card(kind,label,value,divide(m['spend']*100,total['spend']),items))
     st.html('<div class="mori-effects-grid">'+''.join(cards)+'</div>')
     st.caption('每類廣告均保留花費、曝光、點擊與訂位；占比的分母為本平台同專案、同期間的總量。觸及不相加，缺值不當成零。')
@@ -138,6 +141,7 @@ def render_diagnostics(view, frame, groups, names, relevant, warnings, cfg, cash
         if audit['conflicts']:
             st.warning('有 '+str(len(audit['conflicts']))+' 筆廣告／日符合多個專案；帳號總計只計一次，請核對歸案。')
         st.write('未歸入專案 '+str(len(audit['unassigned']))+' 筆廣告／日；跨專案重疊 '+str(len(audit['conflicts']))+' 筆。')
+        st.caption('Meta 互動次數＝心情／按讚＋留言＋分享＋收藏；不計三秒觀看、ThruPlay、相片瀏覽與點擊。Google 不記錄互動，點擊另列。')
         st.caption('Meta 與 Google 訂位分別歸因，可能重複；不能直接當成去重訂位或實際營收。Google 僅計預約類別，不混入路線、來電、門市造訪。')
         st.caption('觸及以同範圍整段資料為準；不相加每日人數。預算是目前設定，花費是查詢期間實績。')
         st.caption('費用口徑：'+('含服務費與稅' if cash else '後台花費，未加服務費及稅')+'。')
