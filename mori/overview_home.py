@@ -278,6 +278,8 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
         panel_downloads(composition_html,'composition_'+str(currency))
     st.caption('訂位為各平台回報，兩平台可能重複歸因。')
     # One persistent navigation, and one detail disclosure per platform.
+    from mori.giveaway_ui import render_giveaway_panel
+    render_giveaway_panel(shown,complete=not incomplete,key='overview_giveaway_panel')
     st.markdown('## 平台成效')
     platform = 'all'
     for currency, values in shown.groupby('currency'):

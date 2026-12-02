@@ -76,7 +76,8 @@ def ad_rows(frame,gid=None):
     output=[]
     for row in frame.to_dict('records'):
         safe={key:row.get(key) for key in ROW_FIELDS}
-        safe.update({'project_id':gid,'activity_type':activity_type(row),'strategy':strategy(row)})
+        from mori.giveaway_metrics import giveaway_status
+        safe.update({'project_id':gid,'activity_type':activity_type(row),'strategy':strategy(row),'giveaway_group':giveaway_status(row)})
         if row.get('spend_raw') is not None and pd.notna(row['spend_raw']):safe['spend']=row['spend_raw']
         if row.get('conversion_raw') is not None and pd.notna(row['conversion_raw']):safe['conversions']=row['conversion_raw']
         if row.get('platform')!='meta':
@@ -125,6 +126,7 @@ def overview_bundle(frame,settings,selected,period,view,cash=False):
              'paid_last_date':None if issue or part[part.spend>0].empty else str(part[part.spend>0].date.max())})
     work=frame.copy();work['activity_type']=[activity_type(r) for r in work.to_dict('records')]
     fin=financial_summary(frame,settings,selected,period)
+    from mori.giveaway_metrics import giveaway_summary,RULE as GIVEAWAY_RULE
     records=ad_rows(frame,selected if selected!='all' else None)
     share_rows=[]
     for report in view.get('reports',[]):
@@ -143,11 +145,11 @@ def overview_bundle(frame,settings,selected,period,view,cash=False):
         'money_basis':'metrics are backend spend; full_cost includes fees and tax; rates are fractions',
         'booking_basis':'platform attribution, NOT deduplicated customers',
         'number_encoding':'raw unrounded values; Decimal and API raw numerics are exact decimal strings; null=missing; N/A=not applicable',
-        'interaction_basis':'Meta reactions + comments + shares + saves; Google N/A'},
+        'interaction_basis':'Meta reactions + comments + shares + saves; Google N/A','giveaway_rule':GIVEAWAY_RULE},
         {'project_settings':meta,'platform_windows':windows,'daily_ads':records,
          'daily_platform':metric_rows(work,('date','platform')),'activity_summary':metric_rows(work,('platform','activity_type')),
          'platform_summary':metric_rows(work,('platform',)), 'combined_summary':metric_rows(work),
-         'finance_daily':fin['rows'],'google_search_shares':share_rows,
+         'finance_daily':fin['rows'],'google_search_shares':share_rows,'giveaway_cpe':giveaway_summary(frame),
          'effective_economics':[{'project_id':gid,**economics(settings,gid)} for gid in fin['configs']],
          'basic_demand':basic_demand_rows(frame,period),
          'current_budget_settings':budget_settings(frame,view.get('reports',[]))})

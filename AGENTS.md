@@ -37,3 +37,10 @@
 - Export only explicit safe fields via mori.report_exports. Never serialize whole settings, credentials, raw API payloads, tokens, or individual booking records.
 - Preserve unrounded API precision; null/blank means missing and N/A means inapplicable. CSV is utf-8-sig, formula-safe; exact Excel numbers are strings to avoid its 15-digit coercion.
 - New charts use mori.chart_exports to provide PNG/JPG downloads, without additional API reads. Images must be self-contained; no remote URLs during rendering.
+
+# Giveaway comparability (2026-12-02)
+
+- A Meta ad is a giveaway only if its ad_name contains the literal substring 抽獎. Do not infer from campaign/adset names, objectives, copy or Google rows.
+- Show all-Meta CPE including giveaways, Meta CPE excluding giveaways, and giveaway-only CPE. Each divides matching spend by matching interaction counts; never average CPEs or retain excluded ads' cost.
+- Unknown/unverified ad names are a separate group; do not silently classify them as non-giveaways. Preserve missing interactions and zero-result/no-ad distinctions.
+- Category benchmarks lead with comparable unit costs, show per-project giveaway context, and disclose raw counts and formulas on demand. Use the existing Mori theme and real controls.

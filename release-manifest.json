@@ -131,6 +131,11 @@
     "tests/test_chart_exports.py",
     "packages.txt",
     "REPORTING_EXPORTS.md",
-    "tests/test_category_identity.py"
+    "tests/test_category_identity.py",
+    "mori/giveaway_metrics.py",
+    "mori/giveaway_ui.py",
+    "mori/category_presenter.py",
+    "assets/benchmarks.css",
+    "tests/test_giveaway_metrics.py"
   ]
 }

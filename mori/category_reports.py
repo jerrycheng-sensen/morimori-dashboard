@@ -185,8 +185,10 @@ def category_bundle(snapshot,settings,platform='all'):
         for gid,part in frame.groupby('project_id'):rows.extend(ad_rows(part,gid))
     work=frame.copy();work['activity_type']=[activity_type(r) for r in work.to_dict('records')]
     def grouped(keys):return [] if work.empty else metric_rows(work,keys)
+    from mori.giveaway_metrics import giveaway_summary,project_giveaway_rows,RULE as GIVEAWAY_RULE
+    names={gid:g['name'] for gid,g in project_groups(settings).items()}
     return bundle({'kind':'category_benchmarks','category':snapshot['category'],'platform':platform,'through':snapshot['through'],
-        'read_complete':not snapshot['issues'],'loaded_at':snapshot.get('at'),
+        'read_complete':not snapshot['issues'],'loaded_at':snapshot.get('at'),'giveaway_rule':GIVEAWAY_RULE,
         'query_period':'each project/platform planned start through min(planned end,today)',
         'mean_basis':'cost ratios = sum numerator / sum denominator; daily mean includes zero-spend calendar days per project; engagement Meta only',
         'booking_basis':'platform attribution; not unique customers','number_encoding':'raw unrounded; decimal strings preserve precision; null=missing; N/A=not applicable'},
@@ -196,60 +198,74 @@ def category_bundle(snapshot,settings,platform='all'):
          'category_summary':category_summary(snapshot,platform),'daily_ads':rows,
          'daily_platform':grouped(('project_id','date','platform')),
          'activity_summary':grouped(('project_id','platform','activity_type')),
-         'platform_summary':grouped(('platform',))})
+         'platform_summary':grouped(('platform',)),'giveaway_cpe':giveaway_summary(frame),'project_giveaway_cpe':project_giveaway_rows(frame,names)})
 
 
 def render_category(settings,fetch):
     import streamlit as st
     from datetime import datetime
     from mori.core import TAIPEI
-    from mori.design_system import page_header
-    from mori.overview_presenter import kpi,whole_cash,whole
+    from mori.design_system import page_header,empty_state
     from mori.overview_workspace import metric_table
     from mori.report_exports import render_downloads
-    st.html(page_header('同類專案基準','檔期與開幕分開看，四大效益使用同一套算法。','MORI / BENCHMARKS'))
-    a,b=st.columns([3,1],vertical_alignment='bottom')
-    category=a.radio('專案類別',CATEGORIES,horizontal=True,key='category_choice')
-    keys=[a['key'] for a in settings.get('accounts',[])]
-    read=b.button('一鍵讀取同類專案',type='primary',width='stretch',key='category_read')
-    members=[g for g in project_groups(settings).values() if project_type(g['group'])==category]
-    st.caption('分類沿用「專案預算」設定；各平台依自身完整走期讀取，進行中計至今日；切換平台不重讀 API。')
-    with st.expander('這次會納入哪些專案？'):
-        st.dataframe(pd.DataFrame([{'專案':g['name'],'分類':project_type(g['group']),'平台計畫':len(g['plans'])} for g in members]),hide_index=True,width='stretch')
-    if not members:st.info('此分類尚無專案，請到專案預算設定分類。');return
-    if read:
-        with st.spinner('依各專案實際平台走期讀取…'):
-            snapshot=collect_category(settings,category,keys,datetime.now(TAIPEI).date(),fetch)
-        snapshot['at']=datetime.now(TAIPEI).isoformat();st.session_state['category_snapshot']=snapshot
-    snap=st.session_state.get('category_snapshot')
-    if not snap or snap['signature']!=scope_key(settings,category,keys):
-        st.info('按「一鍵讀取同類專案」取得此分類基準；新版會重新建立明細辨識結果。');return
-    if snap['issues']:
-        st.error('本次分類基準尚未完整；以下專案需核對，成功部分不當成完整平均。')
-        for item in diagnostic_rows(snap['issues'])[:5]:
-            detail=' · '.join(str(item[k]) for k in ('平台','日期','廣告／素材群組 ID') if item.get(k))
-            st.warning(item['專案']+'：'+item['問題原因']+('（'+detail+'）' if detail else ''))
-        if len(snap['issues'])>5:st.caption('其餘問題請展開來源清單查看。')
-    platform=st.radio('成效範圍',['all','meta','google'],format_func=lambda k:{'all':'雙平台整體','meta':'Meta','google':'Google Ads'}[k],horizontal=True,key='category_platform')
-    summary=category_summary(snap,platform)
-    st.caption('資料更新 '+snap['at']+'；訂位可能跨平台重複歸因。今日數據尚未完整。')
-    for m in summary:
-        st.markdown('### '+category+'廣告｜'+m['currency']+' 基準均值')
-        st.caption(f"本次成功資料 {m['project_count']} 個專案，合計 {m['project_calendar_days']} 個專案日；{'完整分類基準' if m['complete'] else '僅成功部分，非完整基準'}。")
-        fields=[('曝光次數','impressions','cpm','CPM'),('互動次數（僅 Meta）','engagement','cpe','每次互動成本'),('點擊次數','clicks','cpc','CPC'),('訂位組數','bookings','cpa','CPA')]
-        if platform=='google':fields=[f for f in fields if f[1]!='engagement']
-        cards=[]
-        for label,count,cost,hint in fields:
-            value=None if not m['complete'] or (platform=='google' and count=='engagement') else m[count]
-            price=None if not m['complete'] or (platform=='google' and count=='engagement') else m[cost]
-            cards.append(kpi(label,value,hint+' '+whole_cash(price),integer=True))
-        st.html('<div class="mori-stat-grid">'+''.join(cards)+'</div>')
-        metric_table([{'指標':label,'累計成果':None if platform=='google' and count=='engagement' else m[count],
-                       '加權平均成本':None if platform=='google' and count=='engagement' else m[cost],
-                       '平均每日成果':m.get('daily_'+count),'口徑':'Meta 花費 ÷ Meta 互動' if count=='engagement' else '全案花費 ÷ 全案成果（CPM × 1000）'} for label,count,cost,hint in fields if not(platform=='google' and count=='engagement')])
-    report=category_bundle(snap,settings,platform)
-    render_downloads(report,'category_export')
-    with st.expander('來源清單、分類明細與算法'):
-        metric_table(diagnostic_rows(report['tables']['project_status']));metric_table(diagnostic_rows(report['tables']['platform_windows']))
-        metric_table(diagnostic_rows(report['tables']['read_issues']));metric_table(report['tables']['activity_summary'])
-        st.caption('四大效益是同一批廣告的四個觀察面向；不是只取同名行銷目標。各類型廣告都可能有曝光、互動、點擊與訂位。缺值保留，Google 互動不適用；觸及不跨日／專案相加。')
+    from mori.giveaway_metrics import giveaway_summary,project_giveaway_rows
+    from mori.giveaway_ui import render_giveaway_panel
+    from mori.category_presenter import context_html,project_chips,benefit_cards,project_table,LABELS
+    with st.container(key='category_workspace'):
+        st.html(page_header('同類專案基準','把相同類型的投放放在一起，找到適合比較的成本。','MORI / BENCHMARKS'))
+        with st.container(key='category_controls'):
+            a,b=st.columns([4,1],vertical_alignment='bottom')
+            category=a.radio('專案類別',CATEGORIES,horizontal=True,key='category_choice')
+            read=b.button('更新分類基準',type='primary',width='stretch',key='category_read',icon=':material/refresh:')
+            platform=st.radio('成效範圍',['all','meta','google'],format_func=lambda k:{'all':'雙平台整體','meta':'Meta','google':'Google Ads'}[k],horizontal=True,key='category_platform')
+        keys=[a['key'] for a in settings.get('accounts',[])]
+        members=[g for g in project_groups(settings).values() if project_type(g['group'])==category]
+        st.html(project_chips(members))
+        if not members:
+            st.html(empty_state('此分類尚無專案','請到專案預算設定分類，再回來更新基準。'));return
+        if read:
+            with st.spinner('依各專案實際平台走期讀取…'):
+                snapshot=collect_category(settings,category,keys,datetime.now(TAIPEI).date(),fetch)
+            snapshot['at']=datetime.now(TAIPEI).isoformat();st.session_state['category_snapshot']=snapshot
+        snap=st.session_state.get('category_snapshot')
+        if not snap or snap['signature']!=scope_key(settings,category,keys):
+            st.html(empty_state('選好分類，更新一次就能比較','各專案沿用自身走期與歸案規則；切換平台不重讀 API。'));return
+        if snap['issues']:
+            st.error('本次分類基準尚未完整；成功部分不當成完整平均。')
+            for item in diagnostic_rows(snap['issues'])[:5]:
+                detail=' · '.join(str(item[k]) for k in ('平台','日期','廣告／素材群組 ID') if item.get(k))
+                st.warning(item['專案']+'：'+item['問題原因']+('（'+detail+'）' if detail else ''))
+        summary=category_summary(snap,platform)
+        frame=precision_frame(report_frame([{'rows':snap['rows']}]))
+        names={gid:g['name'] for gid,g in project_groups(settings).items()}
+        meta_cpe=giveaway_summary(frame)
+        scope='all'
+        if platform!='google' and meta_cpe:
+            with st.popover('互動對標設定',icon=':material/tune:'):
+                scope=st.radio('CPE 比較口徑',['all','without','only'],format_func=LABELS.get,horizontal=True,key='category_cpe_scope')
+                st.caption('只切換互動對標；曝光、點擊與訂位維持全案。排除抽獎可用於比較沒有抽獎文的專案。')
+        for m in summary:
+            stamp=datetime.fromisoformat(snap['at']).astimezone(TAIPEI).strftime('%m/%d %H:%M')
+            st.html(context_html(category,m['project_count'],m['project_calendar_days'],stamp,m['complete']))
+            if len(summary)>1:st.markdown('#### '+m['currency'])
+            cpe=next((r for r in meta_cpe if r['currency']==m['currency'] and r['group']==scope),None)
+            st.html(benefit_cards(m,cpe,scope))
+        if not summary:st.info('目前沒有符合此平台的已完成資料；請查看來源清單。')
+        st.caption('成本採相同範圍的總花費 ÷ 總成果；訂位是平台歸因數，雙平台可能重複。進行中專案計至今日，今日數據尚未完整。')
+        if platform!='google':
+            render_giveaway_panel(frame,scope,not snap['issues'],key='category_giveaway_panel')
+            project_rows=project_giveaway_rows(frame,names)
+            if project_rows:
+                st.html('<div class="mori-bench-section-head"><h3>各檔 CPE，分開核對</h3><p>依各檔自身投放內容比較</p></div>')
+                st.html(project_table(project_rows))
+        report=category_bundle(snap,settings,platform)
+        report['metadata']['selected_cpe_scope']=scope if platform!='google' else 'N/A'
+        render_downloads(report,'category_export','匯出本次基準 CSV／Excel／JSON')
+        with st.expander('專案來源、期間與完整明細'):
+            metric_table(diagnostic_rows(report['tables']['project_status']));metric_table(diagnostic_rows(report['tables']['platform_windows']))
+            metric_table(diagnostic_rows(report['tables']['read_issues']));metric_table(report['tables']['activity_summary'])
+            metric_table(report['tables']['giveaway_cpe'])
+        with st.expander('四大效益與抽獎 CPE 怎麼算？'):
+            st.write('CPM＝花費 ÷ 曝光 × 1,000；CPC＝花費 ÷ 點擊；CPA＝花費 ÷ 訂位；CPE＝Meta 花費 ÷ Meta 互動。')
+            st.write('抽獎只依 Meta 廣告名稱是否包含「抽獎」辨識；活動名稱、群組名稱或文案內容都不代替廣告名稱。名稱採 API 讀取時的名稱，無法還原歷史改名前的名稱。')
+            st.caption('互動＝心情／按讚＋留言＋分享＋收藏，不含三秒觀看與點擊。不同廣告目標仍可有各種成果；觸及不跨日或專案相加。')
