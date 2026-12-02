@@ -1,6 +1,8 @@
 """Project budget cards with independent activity and platform advertising dates."""
 from __future__ import annotations
 
+from mori.report_exports import budget_bundle
+
 import base64
 import html
 import json
@@ -445,7 +447,7 @@ def render_budgets(settings, fetch, persist, documents=None, account_fetch=None)
                             persist(updated, notice='平台計畫已儲存。預算總覽會自動讀取最新花費。')
                         except (AppError, ValueError) as exc:
                             st.error(str(exc).replace('$', r'\$'))
-                st.download_button('匯出設定備份（不含權杖）', json.dumps(settings, ensure_ascii=False, indent=2),
+                st.download_button('匯出設定備份（不含權杖）', json.dumps(budget_bundle(settings,st.session_state.get('budget_view'),datetime.now(TAIPEI).date()),ensure_ascii=False,indent=2),
                                    'mori-settings.json', on_click='ignore')
 
         elif selected == 'ledger':
@@ -563,6 +565,8 @@ def render_budget_results(settings, fetch, entries):
             st.warning(f'{errors} 個平台計畫讀取失敗，未列為零花費；請稍後按「重新讀取」。')
         st.caption(f'資料讀取時間 {stamp}（台灣時間）・含今日未完整花費・首次自動載入，後續按「重新讀取」更新')
     st.caption('數據依廣告平台最新回報，可能延遲或事後回補，非逐秒最終帳單；請留意剩餘預算。異常通知仍檢查昨天完整資料。')
+    from mori.report_exports import budget_bundle, render_downloads
+    render_downloads(budget_bundle(settings,view if fresh else None,today),'budget_export','匯出各檔預算總表')
     money_filter = st.selectbox('預算狀況', ['全部', '已超支', '廣告結束有結餘'], key='budget_money_filter')
     def visible(plan):
         if money_filter == '全部':
@@ -725,6 +729,8 @@ def render_plan(plan, accounts, result, today, settings, compact=False):
                                                         'ad_name': '廣告（最新名稱）', 'insights_ad_name': '報表原廣告名稱', 'name_source': '名稱來源', 'names_checked_at': '名稱核對時間（台灣）', 'current_status': '目前廣告狀態', 'asset_group_name': '素材群組', 'asset_group_id': '素材群組 ID', 'ad_type': '廣告格式', 'attribution_unit': '花費認列單位', 'channel': '類型', 'ad_id': '廣告 ID', 'headlines': '目前標題', 'descriptions': '目前說明', 'paths': '目前路徑', 'spend_raw': 'API 原始花費', 'spend': '花費', 'currency': '幣別'})
                 money_table(st, detail, [account['platform']] * len(detail), {'花費', 'API 原始花費'})
                 # Neutralize formula-leading text before opening an exported CSV in Excel.
+                from mori.report_exports import exact
+                detail=detail.map(exact)
                 export = detail.map(lambda v: "'" + v if isinstance(v, str) and v.lstrip().startswith(('=', '+', '-', '@')) else v)
                 st.download_button('下載花費核對明細 CSV', export.to_csv(index=False).encode('utf-8-sig'),
                                    file_name=f"spend-{plan['id']}-{result['since']}-{result['until']}.csv",

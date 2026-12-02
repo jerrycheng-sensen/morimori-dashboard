@@ -3,6 +3,7 @@
 No causal optimum, customer identity, audience capacity or revenue is inferred.
 All analysis reuses the current report snapshot and never changes ad budgets.
 """
+from mori.chart_exports import render_chart
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
@@ -268,7 +269,7 @@ def render_sweet_spot(frame, view):
     for day,values in part[part.date.astype(str)<=str(through)].groupby('date'):
         metric=totals(values)
         daily.append({'日期':str(day),'日花費':float(metric['spend']),'平台回報訂位':metric['bookings']})
-    st.vega_lite_chart(pd.DataFrame(daily),{'height':240,'mark':{'type':'circle','size':75,'color':'#17421E','opacity':.65},
+    render_chart(pd.DataFrame(daily),{'height':240,'mark':{'type':'circle','size':75,'color':'#17421E','opacity':.65},
         'encoding':{'x':{'field':'日花費','type':'quantitative','axis':{'format':'$,.0f' if platform=='meta' else '$,.2f'}},
                     'y':{'field':'平台回報訂位','type':'quantitative'},'tooltip':[{'field':'日期'},{'field':'日花費','format':'$,.2f'},{'field':'平台回報訂位'}]},
         'config':{'font':'Microsoft JhengHei','background':'transparent','view':{'stroke':None}}},width='stretch')

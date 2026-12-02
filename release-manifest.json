@@ -123,6 +123,13 @@
     "tests/test_overview_layout.py",
     "mori/interaction_metrics.py",
     "tests/test_interaction_metrics.py",
-    "INTERACTION_METRICS.md"
+    "INTERACTION_METRICS.md",
+    "mori/category_reports.py",
+    "mori/report_exports.py",
+    "mori/chart_exports.py",
+    "tests/test_report_exports.py",
+    "tests/test_chart_exports.py",
+    "packages.txt",
+    "REPORTING_EXPORTS.md"
   ]
 }

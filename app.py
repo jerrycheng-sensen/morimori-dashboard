@@ -111,7 +111,7 @@ if st.session_state.get('last_navigation_page') != page:
     st.session_state.last_navigation_page = page
 st.sidebar.caption("台灣時間 " + datetime.now(TAIPEI).strftime("%Y/%m/%d %H:%M"))
 with st.sidebar.expander("系統資訊與外觀"):
-    st.caption("系統版本：2026.12.01.73")
+    st.caption("系統版本：2026.12.02.74")
     motion_preferences()
     logo = st.file_uploader("品牌 Logo（此次瀏覽使用）", type=["png", "jpg", "jpeg"])
     if logo:
@@ -208,6 +208,15 @@ if page == "數據總覽":
                     st.session_state.demo_festival_store=DemoInvoiceStore()
                 model_store=st.session_state.demo_festival_store
             render_festival_model(settings,model_store,lambda a:provider_for(a,creds),save_settings)
+        elif st.radio('廣告成效檢視',['專案成效','同類專案基準'],horizontal=True,key='overview_report_mode') == '同類專案基準':
+            from mori.category_reports import render_category
+            from mori.overview_loading import fetch_overview_account
+            def category_fetch(account,start,end,gid):
+                if demo:
+                    report=next(r for r in demo_reports(start,end) if r['rows'][0]['platform']==account['platform'])
+                    return {**report,'account_key':account['key']}
+                return fetch_overview_account(account,provider_for(account,creds),start,end,settings,gid)
+            render_category(settings,category_fetch)
         else:
             keys, period, compare, read = overview_controls(names, settings)
             if read:

@@ -1,3 +1,4 @@
+from mori.chart_exports import render_chart
 """Overview .68: outcome first, visual comparison, details on demand."""
 from datetime import datetime
 from decimal import Decimal
@@ -87,7 +88,7 @@ def trend_chart(frame,cfg,cash,suffix='',finance=None,benchmarks=None,settings=N
             spec['config']={'font':'Microsoft JhengHei','background':'transparent','view':{'stroke':None},
                 'axis':{'domain':False,'ticks':False,'gridColor':'#edf1ee','labelColor':'#53665b','labelFontSize':16,'labelPadding':8}}
             spec['layer'][0]['encoding']['x']['scale']={'domain':[str(frame.date.min()),str(frame.date.max())]}
-            st.vega_lite_chart(spec=spec,width='stretch')
+            render_chart(spec=spec,width='stretch')
         st.html('<div class="mori-trend-guide">'+''.join(guides)+'</div>')
         st.caption('平均線採全部已讀取檔期：花費、訂位等為每日平均；CPA 等比率採總分子 ÷ 總分母。金額與上方均為後台未稅花費。')
         if (benchmarks or {}).get('errors'):st.caption('部分歷史檔期未完整取得；平均線只含成功資料，詳見頁尾算法。')
@@ -252,7 +253,10 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
                kpi('廣告訂位',None if incomplete else f['bookings'],'',integer=True,rows=booking_rows,split=split('bookings')),
                kpi('預估營收',None if incomplete else f['revenue'],revenue_note,monetary=True,integer=True,rows=finance_rows('revenue'),split=split('revenue')),
                kpi('預估淨利',None if incomplete else f['profit'],profit_note,monetary=True,integer=True,rows=finance_rows('profit'),split=split('profit'))]
-        st.html('<div class="mori-stat-grid">'+''.join(cards)+'</div>')
+        hero_html='<div class="mori-stat-grid">'+''.join(cards)+'</div>'
+        st.html(hero_html)
+        from mori.chart_exports import panel_downloads
+        panel_downloads(hero_html,'hero_'+str(currency))
         if currency==sorted(shown.currency.unique())[0]:
             from mori.overview_finance_ui import render_finance_settings
             render_finance_settings(settings,groups,selected,save_settings)
@@ -269,7 +273,9 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
             st.caption('平台可能重複認列同一筆訂位，也不代表所有訂位都是廣告新增；此處不是公司實際營收或淨利。')
         st.caption('訂位組數與 CPA 四捨五入顯示；占比及營收、淨利仍以未四捨五入資料計算。花費為後台未稅金額；雙平台訂位可能重複歸因，營收與淨利占比均為歸因試算，非實際財務分帳。')
         trend_chart(values,cfg,False,'_'+str(currency) if shown.currency.nunique()>1 else '',finance=finance,benchmarks=view.get('benchmarks'),settings=settings,reports=view['reports'],period=view['period'])
-        st.html(compositions(values,missing,budget=budget,spend=raw if not incomplete else None,period_complete=complete_period))
+        composition_html=compositions(values,missing,budget=budget,spend=raw if not incomplete else None,period_complete=complete_period)
+        st.html(composition_html)
+        panel_downloads(composition_html,'composition_'+str(currency))
     st.caption('訂位為各平台回報，兩平台可能重複歸因。')
     # One persistent navigation, and one detail disclosure per platform.
     st.markdown('## 平台成效')
@@ -337,21 +343,7 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
         for error in snapshot.get('errors',[]):st.warning(error)
         st.caption('只納入專案預算分類為檔期的專案；每次讀取數據重新讀取 API。每日平均包含走期內未投放日；CPA、CPC、CTR、CPM 均以總分子 ÷ 總分母計算，不平均每日比率。重複歸案不建立基準線。')
         metric_table([{'專案':e['name'],'平台':e['platform'],'開始':e['start'],'結束':e['end'],'天數':e['days']} for e in snapshot.get('projects',[])])
+    # All exports share one allowlisted source, not the formatted UI tables.
     with st.expander('下載報表'):
-        output=shown.drop(columns=[c for c in shown if any(isinstance(v,(dict,list)) for v in shown[c])],errors='ignore').copy()
-        st.download_button('下載每日明細 CSV',output.to_csv(index=False).encode('utf-8-sig'),'mori-ad-daily.csv','text/csv',on_click='ignore')
-        export_key=(view['at'],selected,platform,cash)
-        cached=st.session_state.get('overview_excel_export')
-        if cached is None or cached[0]!=export_key:
-            buffer=io.BytesIO()
-            with pd.ExcelWriter(buffer,engine='openpyxl') as writer:
-                output.to_excel(writer,index=False,sheet_name='每日廣告明細')
-                pd.DataFrame(performance_rows(shown,view['reports'],view['period'],cash,cfg)).to_excel(writer,index=False,sheet_name='活動完整指標')
-                pd.DataFrame(observed).to_excel(writer,index=False,sheet_name='基本需求承接實績')
-                pd.DataFrame(budget_settings(shown,view['reports'])).to_excel(writer,index=False,sheet_name='目前預算設定')
-                pd.DataFrame(campaign_shares(shown,view['reports'],view['period'])).to_excel(writer,index=False,sheet_name='整段搜尋曝光占比')
-                pd.DataFrame([{'專案':title,'開始':view['period'][0],'結束':view['period'][1],
-                    '花費口徑':'含費用及稅' if cash else '後台未稅','訂位口徑':'平台回報，未去重'}]).to_excel(writer,index=False,sheet_name='查詢口徑')
-            cached=(export_key,buffer.getvalue());st.session_state.overview_excel_export=cached
-        st.download_button('下載 Excel 報表',cached[1],'mori-ad-report.xlsx',on_click='ignore')
-
+        from mori.report_exports import overview_bundle, render_downloads
+        render_downloads(overview_bundle(shown,settings,selected,view['period'],view,cash),'overview_export')

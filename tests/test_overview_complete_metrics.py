@@ -141,8 +141,8 @@ render_workspace(st.session_state.view,['m','g'],('2026-10-01','2026-10-02'),{},
     app.radio(key='overview_detail_columns_meta').set_value('全部指標').run()
     app.selectbox(key='overview_trend_metric').set_value('ctr').run()
     assert not app.exception and app.session_state['view'] == view
-    workbook = load_workbook(io.BytesIO(app.session_state['overview_excel_export'][1]))
-    assert {'活動完整指標', '基本需求承接實績', '目前預算設定', '整段搜尋曝光占比'} <= set(workbook.sheetnames)
+    workbook = load_workbook(io.BytesIO(app.session_state['overview_export_cache'][1]))
+    assert {'activity_summary', 'basic_demand', 'current_budget_settings', 'google_search_shares', 'effective_economics'} <= set(workbook.sheetnames)
     app.radio(key='overview_type_google').set_value('全部').run()
     assert not app.exception and app.session_state['view'] == view
 

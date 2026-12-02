@@ -1,4 +1,5 @@
 """Current all-festival model and independently sourced retention capacity."""
+from mori.chart_exports import render_chart
 import copy
 import html
 import statistics
@@ -109,7 +110,7 @@ def response_chart(fit, selected, reference, result):
     if markers:
         layers.append({'data':{'values':markers},'mark':{'type':'rule','strokeDash':[5,5],'strokeWidth':1.5},
             'encoding':{'x':{'field':'budget','type':'quantitative'},'color':{'field':'color','scale':None,'legend':None},'tooltip':[{'field':'label','title':'判斷點'},{'field':'budget','title':'整檔投入','format':'$,.0f'}]}})
-    st.vega_lite_chart(chart,{'height':380,'layer':layers,'config':{'font':'Microsoft JhengHei','background':'transparent','view':{'stroke':None},
+    render_chart(chart,{'height':380,'layer':layers,'config':{'font':'Microsoft JhengHei','background':'transparent','view':{'stroke':None},
         'axis':{'domain':False,'ticks':False,'gridColor':'#edf1e9','labelColor':'#71806b','titleColor':'#62705b','labelFontSize':16,'titleFontSize':17},'legend':{'labelColor':'#62705b'}}},width='stretch')
     legend='　 · 　'.join(('霧金虛線：CPA 甜蜜點' if m['label']=='CPA 甜蜜點' else '棕色虛線：當下較佳投入（尚待驗證）') for m in markers)
     st.caption((legend+'｜' if legend else '')+'曲線為模型估計，只顯示已觀察的投放強度範圍。')
@@ -226,7 +227,7 @@ def render_festival_model(settings,store,factory,persist):
                         for row in p['rows']:
                             if Decimal(row['spend'])>0: observations.append({'檔期':p['name'],'日花費':float(row['spend']),'平台回報訂位':float(row['bookings']),'日期':row['date']})
                     if observations:
-                        st.vega_lite_chart(pd.DataFrame(observations),{'height':360,'mark':{'type':'circle','size':75,'opacity':.65},'encoding':{'x':{'field':'日花費','type':'quantitative','axis':{'format':'$,.0f'}},'y':{'field':'平台回報訂位','type':'quantitative'},'color':{'field':'檔期','type':'nominal'},'tooltip':[{'field':'檔期'},{'field':'日期'},{'field':'日花費','format':'$,.0f'},{'field':'平台回報訂位'}]},'config':{'font':'Microsoft JhengHei','axis':{'labelFontSize':16,'titleFontSize':17},'view':{'stroke':None},'background':'transparent'}},width='stretch')
+                        render_chart(pd.DataFrame(observations),{'height':360,'mark':{'type':'circle','size':75,'opacity':.65},'encoding':{'x':{'field':'日花費','type':'quantitative','axis':{'format':'$,.0f'}},'y':{'field':'平台回報訂位','type':'quantitative'},'color':{'field':'檔期','type':'nominal'},'tooltip':[{'field':'檔期'},{'field':'日期'},{'field':'日花費','format':'$,.0f'},{'field':'平台回報訂位'}]},'config':{'font':'Microsoft JhengHei','axis':{'labelFontSize':16,'titleFontSize':17},'view':{'stroke':None},'background':'transparent'}},width='stretch')
                     else: st.info('花費實績仍可核對；訂位事件未確認前，不畫 CPA 或訂位預測曲線。')
             from mori.festival_integrity import allocation_summary,scenario_weights
             full_relevant=[p for p in full_projects if selected=='all' or p['id']==selected]

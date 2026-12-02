@@ -29,3 +29,11 @@
 - The Meta engagement benefit uses this count and matching spend/count CPE regardless of video or image format and optimization goal.
 - Do not query, persist or display Google Ads interactions as an engagement benefit. Keep Google clicks/CPC/CTR separately.
 - Old snapshots need original action components for recomputation; otherwise show unknown. Require the new definition marker for historical interaction averages.
+
+# Reporting and exports (2026-12-02)
+
+- Category comparisons use stored project classifications and platform-specific ad windows. Never mix openings or special projects into festival benchmarks.
+- Cost benchmarks are ratios of summed raw numerators and denominators, not averages of per-day or per-project cost ratios. Meta engagement uses only Meta spend.
+- Export only explicit safe fields via mori.report_exports. Never serialize whole settings, credentials, raw API payloads, tokens, or individual booking records.
+- Preserve unrounded API precision; null/blank means missing and N/A means inapplicable. CSV is utf-8-sig, formula-safe; exact Excel numbers are strings to avoid its 15-digit coercion.
+- New charts use mori.chart_exports to provide PNG/JPG downloads, without additional API reads. Images must be self-contained; no remote URLs during rendering.

@@ -195,8 +195,7 @@ def render_detail(frame, cash, cfg, platform='combined', reports=(), period=()):
     if platform == 'meta':
         st.caption('成果類型依可取得的最佳化目標辨識；混合目標分開查看。標示「參考」的成果尚不能視為後台成果欄的完全對帳。')
     if rows:
-        st.download_button('下載本表完整指標 CSV', pd.DataFrame(rows).to_csv(index=False).encode('utf-8-sig'),
-            'mori-' + platform + '-' + level + '.csv', 'text/csv', key='overview_table_csv_' + platform, on_click='ignore')
+        st.caption('完整原始精度與設定，請使用頁尾「下載報表」的 CSV／Excel／JSON。')
     with st.expander('目前預算與投放狀態'):
         st.caption('以下是讀取時的設定，不是歷史每日預算。活動／組合／共享預算不相加；專案核准金額請查看「專案預算」。')
         budgets = budget_settings(data, reports)

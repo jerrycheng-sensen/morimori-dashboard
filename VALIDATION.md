@@ -211,3 +211,12 @@ Google 第一版僅提供行銷活動層級規則；未移植 Manus AI 聊天與
 - Added component columns and an interaction definition document for audit. Spend, booking conversion definitions, financial formulas, campaign settings and GTM are unchanged.
 - Tests cover exclusion of large view/click counts, video/image equivalence, invalid/duplicate components, cache migration, Google suppression, weighted CPE and Meta-only trends.
 - Live Meta account/API-versus-Ads-Manager reconciliation was not performed in this environment. Unit and integration fixtures verify code behavior, not exact production attribution totals. Meta's Interactions help page required login; the official Ads Action Stats reference verifies individual component field names.
+
+## 2026.12.02.74｜同類專案基準、完整資料與圖片匯出
+
+- 依簡報第二頁新增「同類專案基準」：沿用專案分類與歸案規則，分開檔期／開幕／特殊專案，逐平台走期讀取，雙平台與單平台切換不重讀。
+- 成本基準採總分子／總分母；互動僅 Meta，跨類別重複歸案、缺失平台與重複每日單位不冒充完整平均。
+- 專案成效、分類基準、專案預算加入 allowlist CSV utf-8-sig／xlsx／JSON。包含規則、走期、經濟假設及原始精度；不匯出 Secrets、權杖或個別訂位資料，並處理常見個資及試算表公式注入。
+- 趨勢、模型／回測及 KPI／組成圓餅圖提供 PNG／JPG；以已載入圖表資料產生高解析圖片，不新增 API 讀取；補 Linux CJK 字型 fallback。
+- 本機完整 pytest：374 passed；check_release：131 files。額外驗證有效 PNG／JPEG 格式與解析度、CSV BOM、Excel 文字精度、N/A 與缺值、UI 平台／格式切換及經濟參數更新。
+- 未進行正式 Meta／Google 帳號之新功能數值對帳，也未宣稱已完成正式瀏覽器視覺驗收。

@@ -1,4 +1,5 @@
 """Decision-first presentation for two-calendar-month festival planning."""
+from mori.chart_exports import render_chart
 import copy
 import html
 import json
@@ -100,7 +101,7 @@ def render_investment_details(settings,snapshot,selected,persist):
     st.caption('兩平台各自用回報訂位評估，不把兩平台訂位或安全餘額相加當成實際獲利。各自候選仍需用 GA4／inline 的同範圍總訂位確認加碼反應。')
     st.caption('本版尚未接入門店剩餘可訂組數；已滿訂的時段不能因 CPA 低就繼續加碼。門店容量與實際到店營收會是下一層營運限制。')
     if policy_points:
-        st.vega_lite_chart(pd.DataFrame(policy_points),{'height':290,'layer':[
+        render_chart(pd.DataFrame(policy_points),{'height':290,'layer':[
             {'mark':{'type':'line','strokeWidth':2.5},'encoding':{'x':{'field':'公司總支出','type':'quantitative','axis':{'format':'$,.0f'}},'y':{'field':'邊際 CPA','type':'quantitative'},'color':{'field':'平台','scale':{'range':['#17421e','#a48652']}},'tooltip':[{'field':'平台'},{'field':'公司總支出','format':'$,.0f'},{'field':'邊際 CPA','format':'$,.2f'}]}},
             {'data':{'values':[{'門檻':float(cfg['reference_cpa'])}]},'mark':{'type':'rule','color':'#9f604c','strokeDash':[6,4]},'encoding':{'y':{'field':'門檻','type':'quantitative'}}}],
             'config':{'font':'Microsoft JhengHei','background':'transparent','view':{'stroke':None},'axis':{'labelFontSize':16,'titleFontSize':17}}},width='stretch')
@@ -128,7 +129,7 @@ def render_investment_details(settings,snapshot,selected,persist):
     points=[p for p in curve['points'] if p.get('scenario_profit') is not None]
     if points:
         chart=pd.DataFrame([{'公司總支出':p['cash'],'預期新增利潤（假設）':p['scenario_profit'],'回測誤差壓力利潤':p['stress_profit']} for p in points])
-        st.vega_lite_chart(chart,{'height':300,'transform':[{'fold':['預期新增利潤（假設）','回測誤差壓力利潤'],'as':['情境','利潤']}],
+        render_chart(chart,{'height':300,'transform':[{'fold':['預期新增利潤（假設）','回測誤差壓力利潤'],'as':['情境','利潤']}],
             'mark':{'type':'line','strokeWidth':2.5},'encoding':{'x':{'field':'公司總支出','type':'quantitative','axis':{'format':'$,.0f'}},
             'y':{'field':'利潤','type':'quantitative','axis':{'format':'$,.0f'}},'color':{'field':'情境','scale':{'range':['#17421e','#a48652']}},
             'tooltip':[{'field':'公司總支出','format':'$,.0f'},{'field':'利潤','format':'$,.0f'},{'field':'情境'}]},
@@ -230,7 +231,7 @@ def render_investment_decision(settings,snapshot,selected,persist):
         for point in points:
             for field,label in [('average_cpa','整檔平均 CPA'),('marginal_cpa','再加碼的邊際 CPA')]:
                 rows.append({'檔期總支出':point['budget'],'CPA':point[field],'指標':label,'範圍':'模型外推' if point['extrapolated'] else '歷史投放範圍'})
-        st.vega_lite_chart(pd.DataFrame(rows),{'height':320,'layer':[
+        render_chart(pd.DataFrame(rows),{'height':320,'layer':[
             {'mark':{'type':'line','strokeWidth':2.5},'encoding':{'x':{'field':'檔期總支出','type':'quantitative','axis':{'format':'$,.0f'}},'y':{'field':'CPA','type':'quantitative'},'color':{'field':'指標','scale':{'range':['#17421e','#a48652']}},'strokeDash':{'field':'範圍','scale':{'domain':['歷史投放範圍','模型外推'],'range':[[1,0],[5,4]]}},'tooltip':[{'field':'檔期總支出','format':'$,.0f'},{'field':'CPA','format':'$,.2f'},{'field':'指標'},{'field':'範圍'}]}},
             {'data':{'values':[{'門檻':float(cfg['reference_cpa'])}]},'mark':{'type':'rule','color':'#9f604c','strokeDash':[3,3]},'encoding':{'y':{'field':'門檻','type':'quantitative'}}}],
             'config':{'font':'Microsoft JhengHei','background':'transparent','view':{'stroke':None},'axis':{'labelFontSize':16,'titleFontSize':17}}},width='stretch')
