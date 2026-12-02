@@ -32,6 +32,15 @@ def raster_bytes(source,kind='PNG',svg=False):
             if isinstance(value,list):return [fonts(v) for v in value]
             return 'Microsoft JhengHei, Noto Sans CJK TC, sans-serif' if value=='Microsoft JhengHei' else value
         spec=fonts(spec)
+        def legend(value):
+            if isinstance(value,dict):
+                color=value.get('encoding',{}).get('color')
+                if isinstance(color,dict) and color.get('legend') is None and color.get('field'):
+                    color['legend']={'title':None,'orient':'top','labelFontSize':18}
+                for v in value.values():legend(v)
+            elif isinstance(value,list):
+                for v in value:legend(v)
+        legend(spec)
         spec['autosize']={'type':'pad','contains':'padding'}
         # Export is self-contained, never resolve URLs or external data.
         def local(value):

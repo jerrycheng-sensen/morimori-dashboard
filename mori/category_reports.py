@@ -93,8 +93,13 @@ def category_summary(snapshot,platform='all'):
             if w['project_id'] not in set(part.project_id) or w['account_key'] not in set(part.account_key):continue
             days.setdefault(w['project_id'],set()).update(w['calendar_dates'])
         n=sum(map(len,days.values()))
+        meta_days={}
+        for w in snapshot['windows']:
+            if w['platform']=='meta' and w['project_id'] in set(meta.project_id) and w['account_key'] in set(meta.account_key):
+                meta_days.setdefault(w['project_id'],set()).update(w['calendar_dates'])
+        daily_engagement=divide(mm['engagement'],sum(map(len,meta_days.values()))) if not meta.empty else None
         output.append({'currency':currency,'platform':platform,'project_count':part.project_id.nunique(),'project_calendar_days':n,
-                       'complete':not snapshot['issues'],**m,
+                       'complete':not snapshot['issues'],**m,'daily_engagement':daily_engagement,
                        **{'daily_'+k:divide(m[k],n) for k in ('spend','impressions','clicks','bookings')},
                        'engagement_basis':'Meta only' if platform!='google' else 'N/A'})
     return output
