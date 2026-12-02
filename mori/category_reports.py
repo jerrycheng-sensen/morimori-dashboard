@@ -13,9 +13,81 @@ from mori.report_exports import bundle, project_metadata, ad_rows, metric_rows, 
 CATEGORIES=('檔期','新店開幕','特殊專案','待分類')
 
 
+# Increment when row identity policy changes; failed .74 snapshots need a new read.
+IDENTITY_VERSION = 'daily-units-v2'
+
+
+def _identifier(value):
+    """DataFrame union fills platform-inapplicable fields with truthy NaN."""
+    if value is None or isinstance(value,(dict,list,tuple)) or pd.isna(value):return ''
+    value=str(value).strip()
+    return '' if value.casefold() in ('nan','none','<na>','nat') else value
+
+
+def daily_unit_key(row):
+    account,platform,day,campaign=(_identifier(row.get(k)) for k in ('account_key','platform','date','campaign_id'))
+    if not all((account,platform,day,campaign)):return None
+    # Choose by the actual platform/resource, never by truthiness of a union column.
+    asset=_identifier(row.get('asset_group_id')) if platform=='google' else ''
+    if asset:
+        kind,group,unit='asset_group','',asset
+    else:
+        kind='ad';unit=_identifier(row.get('ad_id'))
+        group=_identifier(row.get('adset_id')) if platform=='google' else ''
+    if not unit:return None
+    return account,platform,day,campaign,kind,group,unit
+
+
+def daily_identity_issues(frame):
+    from collections import Counter
+    records=frame.to_dict('records');keys=[daily_unit_key(r) for r in records]
+    counts=Counter(key for key in keys if key is not None)
+    output=[]
+    seen=set()
+    for row,key in zip(records,keys):
+        if key is not None and counts[key]<2:continue
+        signature=key or ('missing',str(row.get('account_key')),str(row.get('date')),str(row.get('campaign_id')))
+        if signature in seen:continue
+        seen.add(signature)
+        output.append({'code':'missing_daily_identity' if key is None else 'duplicate_daily_units',
+            'platform':_identifier(row.get('platform')),'date':_identifier(row.get('date')),
+            'campaign_id':_identifier(row.get('campaign_id')),'campaign_name':_identifier(row.get('campaign_name')),
+            'unit_kind':None if key is None else key[4],'adset_id':None if key is None else key[5],
+            'unit_id':None if key is None else key[6],'row_count':None if key is None else counts[key]})
+    return output
+
+
+def diagnostic_rows(rows):
+    """Readable diagnostics; exported codes and safe unit IDs remain available."""
+    statuses={'ok':'已完成','no_matched_ads':'此走期沒有符合廣告','not_started':'尚未開始',
+              'missing':'尚未取得完整資料','conflict':'明細需核對'}
+    codes={'platform_read_failed':'平台讀取失敗','attribution_unconfirmed':'歸案尚未確認',
+           'overlapping_project_attribution':'同一明細命中不同專案','duplicate_daily_units':'同一廣告／素材群組當日明細重複',
+           'missing_daily_identity':'缺少必要的廣告辨識欄位'}
+    labels={'project_name':'專案','status':'狀態','platform':'平台','query_start':'查詢起日','query_end':'查詢迄日',
+            'timezone':'帳號時區','planned_start':'平台廣告開始','planned_end':'平台廣告結束',
+            'observed_first_date':'首筆回報日期','observed_last_date':'末筆回報日期',
+            'paid_first_date':'首次花費日期','paid_last_date':'最後花費日期','code':'問題原因',
+            'date':'日期','campaign_name':'廣告活動','unit_kind':'明細類型','adset_id':'廣告群組 ID',
+            'unit_id':'廣告／素材群組 ID','row_count':'同一明細筆數'}
+    output=[]
+    for row in rows:
+        item={}
+        for k,title in labels.items():
+            if k not in row:continue
+            value=row[k]
+            if k=='status':value=statuses.get(value,value)
+            if k=='code':value=codes.get(value,value)
+            if k=='platform':value={'meta':'Meta','google':'Google Ads'}.get(value,value)
+            if k=='unit_kind':value={'ad':'廣告','asset_group':'PMAX 素材群組'}.get(value,value)
+            item[title]=value
+        output.append(item)
+    return output
+
+
 def scope_key(settings,category,keys):
     # Hash only relevant public configuration; no tokens or credentials.
-    data=[category,sorted(keys),project_metadata(settings)]
+    data=[IDENTITY_VERSION,category,sorted(keys),project_metadata(settings)]
     return hashlib.sha256(json.dumps(data,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
 
 
@@ -62,9 +134,9 @@ def collect_category(settings,category,keys,today,fetch):
             issues.append({'project_id':gid,'project_name':g['name'],'code':'overlapping_project_attribution'})
             states.append({'project_id':gid,'project_name':g['name'],'status':'conflict'});continue
         part=part.copy()
-        identities=[(r['account_key'],r['date'],r.get('campaign_id'),r.get('asset_group_id') or r.get('ad_id')) for r in part.to_dict('records')]
-        if len(identities)!=len(set(identities)):
-            issues.append({'project_id':gid,'project_name':g['name'],'code':'duplicate_daily_units'})
+        identity_issues=daily_identity_issues(part)
+        if identity_issues:
+            issues.extend({'project_id':gid,'project_name':g['name'],**item} for item in identity_issues)
             states.append({'project_id':gid,'project_name':g['name'],'status':'conflict'});continue
         part['project_id']=gid;part['project_name']=g['name']
         output.extend(part.to_dict('records'))
@@ -151,8 +223,13 @@ def render_category(settings,fetch):
         snapshot['at']=datetime.now(TAIPEI).isoformat();st.session_state['category_snapshot']=snapshot
     snap=st.session_state.get('category_snapshot')
     if not snap or snap['signature']!=scope_key(settings,category,keys):
-        st.info('按「一鍵讀取同類專案」取得此分類基準。');return
-    if snap['issues']:st.error('有專案讀取失敗、歸案未確認或重複歸案；不將成功部分稱為完整分類平均。請展開來源清單。')
+        st.info('按「一鍵讀取同類專案」取得此分類基準；新版會重新建立明細辨識結果。');return
+    if snap['issues']:
+        st.error('本次分類基準尚未完整；以下專案需核對，成功部分不當成完整平均。')
+        for item in diagnostic_rows(snap['issues'])[:5]:
+            detail=' · '.join(str(item[k]) for k in ('平台','日期','廣告／素材群組 ID') if item.get(k))
+            st.warning(item['專案']+'：'+item['問題原因']+('（'+detail+'）' if detail else ''))
+        if len(snap['issues'])>5:st.caption('其餘問題請展開來源清單查看。')
     platform=st.radio('成效範圍',['all','meta','google'],format_func=lambda k:{'all':'雙平台整體','meta':'Meta','google':'Google Ads'}[k],horizontal=True,key='category_platform')
     summary=category_summary(snap,platform)
     st.caption('資料更新 '+snap['at']+'；訂位可能跨平台重複歸因。今日數據尚未完整。')
@@ -173,6 +250,6 @@ def render_category(settings,fetch):
     report=category_bundle(snap,settings,platform)
     render_downloads(report,'category_export')
     with st.expander('來源清單、分類明細與算法'):
-        metric_table(report['tables']['project_status']);metric_table(report['tables']['platform_windows'])
-        metric_table(report['tables']['read_issues']);metric_table(report['tables']['activity_summary'])
+        metric_table(diagnostic_rows(report['tables']['project_status']));metric_table(diagnostic_rows(report['tables']['platform_windows']))
+        metric_table(diagnostic_rows(report['tables']['read_issues']));metric_table(report['tables']['activity_summary'])
         st.caption('四大效益是同一批廣告的四個觀察面向；不是只取同名行銷目標。各類型廣告都可能有曝光、互動、點擊與訂位。缺值保留，Google 互動不適用；觸及不跨日／專案相加。')

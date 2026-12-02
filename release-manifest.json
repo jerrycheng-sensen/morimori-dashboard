@@ -130,6 +130,7 @@
     "tests/test_report_exports.py",
     "tests/test_chart_exports.py",
     "packages.txt",
-    "REPORTING_EXPORTS.md"
+    "REPORTING_EXPORTS.md",
+    "tests/test_category_identity.py"
   ]
 }

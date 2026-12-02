@@ -220,3 +220,13 @@ Google 第一版僅提供行銷活動層級規則；未移植 Manus AI 聊天與
 - 趨勢、模型／回測及 KPI／組成圓餅圖提供 PNG／JPG；以已載入圖表資料產生高解析圖片，不新增 API 讀取；補 Linux CJK 字型 fallback。
 - 本機完整 pytest：374 passed；check_release：131 files。額外驗證有效 PNG／JPEG 格式與解析度、CSV BOM、Excel 文字精度、N/A 與缺值、UI 平台／格式切換及經濟參數更新。
 - 未進行正式 Meta／Google 帳號之新功能數值對帳，也未宣稱已完成正式瀏覽器視覺驗收。
+
+## 2026.12.02.75｜修正同類專案基準的誤判重複
+
+- 已用混合 Meta、Google 搜尋及 PMAX 的 DataFrame 重現 .74 誤判：Meta 缺少 asset_group_id，合併後 NaN 具 truthy 值，舊版 `asset_group_id or ad_id` 未回退至真正廣告 ID，將同活動／日不同 Meta 廣告誤判重複。
+- 改為依平台辨識真實廣告／素材群組 ID，正規化 None／NaN／pd.NA／空字串；Google 搜尋另外保留廣告群組範圍與資源類型，避免不同單位 ID 撞號。
+- 真正同廣告／日重複仍停止該專案加總；不靜默刪資料、不取消檢查。缺少必要 ID 顯示獨立問題原因。
+- 頁面診斷改用中文專案／狀態／原因，真重複可查看平台、日期、活動、廣告／素材群組 ID 與筆數；匯出保留稽核代碼。
+- 快照辨識版本提升，舊失敗快照不再沿用，使用者須重新按「一鍵讀取同類專案」。
+- 正式 API 數值尚未對帳；本次依使用者截圖與程式可重現的資料結構修復。
+- 驗證：完整 pytest 386 passed；分類／匯出相關 21 passed；check_release 132 files。新增 12 項回歸案例覆蓋各類空值、雙平台合併、搜尋與 PMAX ID 範圍、真正重複及總花費／訂位保留。
