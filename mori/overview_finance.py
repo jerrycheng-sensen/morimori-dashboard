@@ -4,7 +4,6 @@ import re
 
 from mori.core import AppError
 from mori.overview_data import project_groups, project_slice
-from mori.overview_tables import numeric
 
 DEFAULTS = {'ticket':'1250','party_size':'3','cancel_rate':'0.33','margin':'0.08',
             'margin_basis':'after_ads','meta_fee':'0.03','google_fee':'0','vat':'0.05'}
@@ -68,6 +67,8 @@ def scenario(spend,bookings,platform,cfg):
 
 
 def financial_summary(frame,settings,project_id=None,period=None):
+    # Settings validation also runs in the lean scheduler without pandas.
+    from mori.overview_tables import numeric
     groups=project_groups(settings)
     owners={index:[] for index in frame.index}
     if project_id and project_id!='all':

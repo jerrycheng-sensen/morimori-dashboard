@@ -136,6 +136,7 @@
     "mori/giveaway_ui.py",
     "mori/category_presenter.py",
     "assets/benchmarks.css",
-    "tests/test_giveaway_metrics.py"
+    "tests/test_giveaway_metrics.py",
+    "tools/check_runner.py"
   ]
 }
