@@ -11,5 +11,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python tools/check_release.py
+      - name: Validate lean scheduler before installing dashboard dependencies
+        run: |
+          python -m venv /tmp/mori-runner-smoke
+          /tmp/mori-runner-smoke/bin/python -m pip install -r requirements-runner.txt
+          /tmp/mori-runner-smoke/bin/python tools/check_runner.py
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pytest -q
