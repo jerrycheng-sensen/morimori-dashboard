@@ -140,7 +140,8 @@ def _render_invoices(settings, documents, persist):
         st.caption('支援 PDF、PNG、JPG。上傳後，請按下方儲存才會完成登錄。')
         with st.expander('備註與其他設定（分攤發票、金額差異時填寫）'):
             note = st.text_area('備註／用途／金額口徑', max_chars=2000)
-            currency = st.text_input('幣別（須與此廣告帳號一致）', 'TWD', max_chars=3)
+            currency_label = st.text_input('幣別（須與此廣告帳號一致）', '台幣', max_chars=3)
+            currency = 'TWD' if currency_label.strip() in ('台幣','新台幣') else currency_label.strip().upper()
             st.write('一張發票可分攤多個專案；各案認列合計不可超過票面金額。實際票面與試算不同時，請填寫差異原因。')
         st.markdown('<div class="invoice-save-note">儲存後：發票連結到此專案，並更新已儲值狀態。服務費與稅不會加進廣告預算。</div>', unsafe_allow_html=True)
         if st.form_submit_button('儲存發票與儲值紀錄', type='primary', width='stretch', disabled=documents is None):

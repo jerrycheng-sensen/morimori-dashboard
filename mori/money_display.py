@@ -72,8 +72,13 @@ def money_table(target, df, platforms, money_columns, unit_columns=()):
                     '</tr></thead><tbody>' + ''.join(rows) + '</tbody></table></div>', unsafe_allow_html=True)
 
 
+def hide_default_currency(df):
+    return df.drop(columns=[c for c in ('currency','幣別') if c in df and set(df[c].dropna().astype(str)) <= {'TWD'}])
+
+
 def styled_money_frame(df, columns, platforms=None, raw=False):
     """Native sortable tables keep numeric values; apply symbols only to display."""
+    df = hide_default_currency(df)
     styled = df.style
     for i, index in enumerate(df.index):
         platform = platforms[i] if platforms else 'combined'

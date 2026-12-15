@@ -113,19 +113,18 @@ def render_regions(frame, settings, selected, period, view, missing_platforms=()
     work = classified_frame(frame)
     if work.region.isin(('多地區／待確認', '未分類', '名稱待核對')).any():
         st.warning('部分名稱尚無法歸入單一地區，已另外列示並保留花費；請展開「地區認列明細」核對。')
-    from mori.region_board import scope_rows, board_html, board_svg
+    from mori.region_board import scope_rows, board_html, board_svg, render_platform_switch
     from mori.chart_exports import image_download
-    heading, switch = st.columns([1.6, 1], vertical_alignment='bottom')
-    heading.markdown('### 各地區投入與訂位')
-    with switch:
-        choice = st.radio('平台', ['雙平台','Meta','Google'], horizontal=True, key='region_platform')
-    st.caption('所有數字直接顯示，不需滑鼠移入。占比＝該地區 ÷ 目前所選平台、專案與期間的總量；全門店與待確認資料也納入分母。')
+    st.markdown('### 地區投放版圖')
+    choice = render_platform_switch()
+    st.caption('北區：新北、桃園、新竹；中區：台中；南區：台南、高雄。占比以目前平台的專案總量計算，全門店另列。')
     scoped = scope_rows(frame, choice, missing_platforms, prepared=(combined, platforms))
     if choice != '雙平台' and {'Meta':'meta','Google':'google'}[choice] in missing_platforms:
         st.warning(choice+' 尚未完整讀取；不以零或另一平台的數據代替。')
     for currency in sorted({r['currency'] for r in scoped}):
         rows = [r for r in scoped if r['currency']==currency]
-        st.markdown('#### '+str(currency)+'｜'+choice)
+        if currency != 'TWD':
+            st.markdown('#### '+str(currency))
         st.html(board_html(rows,choice,str(currency)))
         from mori.overview_data import project_groups
         title = project_groups(settings).get(selected,{}).get('name','全部帳號成效')
@@ -141,7 +140,9 @@ def render_regions(frame, settings, selected, period, view, missing_platforms=()
                 '訂位占比':'—' if r['booking_share'] is None else f"{r['booking_share']*100:.1f}%",
                 'Meta 花費':money_text(meta['spend'],'meta'),'Meta 訂位':whole(meta['bookings']),'Meta CPA':whole_cash(meta['cpa']),
                 'Google 花費':money_text(google['spend'],'google'),'Google 訂位':whole(google['bookings']),'Google CPA':whole_cash(google['cpa'])})
-        st.dataframe(pd.DataFrame(visible),hide_index=True,width='stretch')
+        table=pd.DataFrame(visible)
+        if not table.empty and set(table['幣別'])=={'TWD'}:table=table.drop(columns='幣別')
+        st.dataframe(table,hide_index=True,width='stretch')
     st.caption('花費為廣告後台未稅金額。CPA＝同地區總花費 ÷ 總訂位，不平均每日 CPA。訂位及 CPA 顯示整數，計算與匯出保留原始精度。雙平台訂位未去重。')
     with st.expander('地區認列明細'):
         st.dataframe(pd.DataFrame([{'平台':'Meta' if r['platform']=='meta' else 'Google Ads', '地區':r['region'],

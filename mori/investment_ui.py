@@ -89,7 +89,7 @@ def render_investment_details(settings,snapshot,selected,persist):
         candidate=frontiers[platform].get('candidate')
         note='邊際 CPA 在門檻內；觀察範圍上緣仍有效，真正上限尚未找到。' if frontiers[platform].get('at_boundary') else '以含費用邊際 CPA 判斷；限已觀察配置與強度，不保證實際新增獲利。'
         col.markdown(insight_card(label+' 可觀察候選投入',candidate['cash'] if candidate else None,note,focus=platform=='meta',empty='歷史事件或模型待核對',tag='CPA 門檻情境'),unsafe_allow_html=True)
-    st.caption('上方金額為 TWD、含儲值費與稅的公司支出。35 萬保留為你提供的歷史規劃參考；未核對來源及金額口徑前，不作為保底下限。')
+    st.caption('上方金額為台幣、含儲值費與稅的公司支出。35 萬保留為你提供的歷史規劃參考；未核對來源及金額口徑前，不作為保底下限。')
     policy_rows=[];policy_points=[]
     for p,label in [('meta','Meta'),('google','Google Ads')]:
         f=frontiers[p];c=f.get('candidate')

@@ -146,7 +146,8 @@ def metric_table(rows, key=None):
     if not rows:
         st.caption('此範圍沒有可顯示的資料。')
         return
-    data = pd.DataFrame(rows)
+    from mori.money_display import hide_default_currency
+    data = hide_default_currency(pd.DataFrame(rows))
     config = {}
     ratios = {'CTR', '連外 CTR'}
     counts = {'曝光', '曝光次數', '點擊', '點擊次數', '連結點擊次數', '觸及人數',

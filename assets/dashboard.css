@@ -302,21 +302,31 @@ body [role="tooltip"],body [role="listbox"],body [role="option"],body [data-base
 @media(max-width:760px){.mori-platform-grid,.mori-basic-grid{grid-template-columns:1fr;}.mori-stat-grid{gap:12px;}.mori-stat.mori-overview-card{padding:18px!important;min-height:154px!important;}.mori-stat-value{font-size:30px;white-space:normal;}.mori-stat-top svg,.mori-spark{display:none;}.mori-stat-top,.mori-stat-bottom>span{font-size:16px;}.mori-effects-grid,.mori-effects-grid.two{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}.mori-effect-card{padding:16px;}.mori-effect-top{align-items:flex-start;flex-direction:column;gap:5px;}.mori-effect-card>strong{font-size:28px;}.mori-overview-context>span{font-size:16px;}.mori-allocation{min-height:0;}.mori-platform-stats strong{font-size:24px;}.mori-platform-card header>strong{font-size:22px;}[class*="st-key-overview_visual_trend_"]{padding:18px!important;}}
 @media(prefers-reduced-motion:no-preference){.mori-stat,.mori-platform-card,.mori-effect-card{transition:box-shadow .15s ease,transform .15s ease;}.mori-effect-card:hover{box-shadow:0 6px 16px #203c2512;transform:translateY(-1px);}}
 
-/* Regions: aligned figures and shares, stacked cards on narrow screens. */
-.mori-region-board{border:1px solid #dce5de;border-radius:16px;overflow:hidden;background:#fff;font-family:"Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;color:#17421E}
-.mori-region-head,.mori-region-row{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(0,1fr) 120px;gap:32px;padding:22px 26px;align-items:center}
-.mori-region-head{background:#f3f6f2;font-size:18px;font-weight:600}
-.mori-region-row+.mori-region-row{border-top:1px solid #e5ebe5}
-.mori-region-name strong{font-size:21px}.mori-region-name small{display:block;font-size:16px;color:#637469;margin-top:6px}
-.mori-region-values{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px;white-space:nowrap}
-.mori-region-values strong,.mori-region-cpa strong{font-size:24px;font-weight:600}.mori-region-values span,.mori-region-values small{font-size:18px;color:#526a60}
-.mori-region-track{height:8px;background:#edf2ed;border-radius:8px;overflow:hidden}.mori-region-track i{display:block;height:100%;background:#17421E;border-radius:8px}
-.mori-region-cpa{text-align:right}.mori-region-mobile-label{display:none}
-@media(max-width:900px){.mori-region-head,.mori-region-row{grid-template-columns:90px minmax(0,1fr) minmax(0,1fr) 90px;gap:16px;padding:20px 18px}.mori-region-values strong,.mori-region-cpa strong{font-size:20px}}
-@media(max-width:640px){.mori-region-head{display:none}.mori-region-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;padding:20px}.mori-region-name{grid-column:1/-1}.mori-region-cpa{grid-column:1/-1;text-align:left;display:flex;align-items:baseline;gap:16px}.mori-region-mobile-label{display:block;font-size:16px;color:#526a60;margin-bottom:8px}.mori-region-values{flex-wrap:wrap;gap:6px}.mori-region-values strong{font-size:21px}.mori-region-values span{font-size:16px}}
 
-.st-key-region_platform [role="radiogroup"]{display:flex;flex-wrap:wrap;gap:4px;background:#e9ede6;padding:5px;border-radius:12px;width:fit-content}
-.st-key-region_platform [role="radiogroup"] label{padding:8px 17px!important;min-height:44px!important;border-radius:8px;margin:0!important;color:#526a60}
-.st-key-region_platform [role="radiogroup"] label>div:first-child{display:none}
-.st-key-region_platform [role="radiogroup"] label:has(input:checked){background:white;color:#17421E}
-.st-key-region_platform [role="radiogroup"] label:focus-within{outline:3px solid #bca171;outline-offset:2px}
+/* Geographic overview: platform identities and three distinct regional panels. */
+.st-key-region_platform_cards [class*="st-key-region_switch_"]{padding:16px 20px;border:1px solid #dce5de;border-radius:18px;background:#fff;transition:border-color .15s ease,box-shadow .15s ease}
+.st-key-region_platform_cards [class*="_selected"]{border:2px solid #17421E;box-shadow:0 5px 18px #17421e0b}
+.mori-platform-identity{display:flex;justify-content:center;gap:24px;align-items:center;height:84px}
+.mori-platform-identity img{width:68px;height:68px;object-fit:contain}
+.st-key-region_platform_cards button{min-height:48px!important;background:#f3f6f2!important;color:#17421E!important;border:0!important;border-radius:10px!important;font-size:20px!important}
+.st-key-region_platform_cards [class*="_selected"] button{background:#17421E!important;color:white!important}
+.st-key-region_platform_cards button:focus-visible{outline:3px solid #bca171!important;outline-offset:3px}
+.mori-atlas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start;font-family:"Microsoft JhengHei",sans-serif;color:#17421E;font-variant-numeric:tabular-nums}
+.mori-atlas-zone{min-width:0;border:1px solid #dce5de;border-radius:22px;background:#fff;overflow:hidden}
+.mori-atlas-zone-heading{display:flex;justify-content:space-between;align-items:center;padding:24px 24px 16px;gap:12px}
+.mori-atlas-zone-heading h3{font-size:30px!important;font-weight:700!important;line-height:1.2!important;margin:0!important;padding:0!important}
+.mori-atlas-zone-heading>span{font-size:16px;color:#637469}
+.mori-atlas-summary{margin:0 24px;padding:18px 0 24px;display:grid;grid-template-columns:1.35fr 1fr .8fr;gap:14px;border-bottom:1px solid #dce5de}
+.mori-atlas-summary>div{display:flex;flex-direction:column;gap:8px;min-width:0}
+.mori-atlas-summary small{font-size:16px;color:#637469}.mori-atlas-summary strong{font-size:22px;white-space:nowrap;letter-spacing:-.4px}.mori-atlas-summary span{font-size:16px;color:#637469}
+.mori-atlas-summary .mori-money-fraction{font-size:14px}
+.mori-atlas-cities{padding:0 24px}.mori-atlas-city{padding:24px 0}.mori-atlas-city+.mori-atlas-city{border-top:1px solid #e9eee9}
+.mori-atlas-city>header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}
+.mori-atlas-city h4{font-size:23px!important;font-weight:650!important;line-height:1.25!important;margin:0!important;padding:0!important}
+.mori-atlas-city header small{font-size:16px;color:#637469}.mori-atlas-cpa{display:flex;gap:10px;align-items:baseline;padding:7px 12px;background:#f3f6f2;border-radius:10px}.mori-atlas-cpa strong{font-size:23px}
+.mori-atlas-measures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.mori-atlas-metric{display:flex;flex-direction:column;gap:9px;min-width:0}.mori-atlas-metric>span,.mori-atlas-metric small{font-size:16px;color:#637469}.mori-atlas-metric strong{font-size:25px;white-space:nowrap;line-height:1.25;letter-spacing:-.4px}.mori-atlas-metric em{font-style:normal;font-size:16px;color:#637469}
+.mori-atlas-track{height:6px;border-radius:6px;background:#edf2ed;margin-top:3px;overflow:hidden}.mori-atlas-track i{display:block;height:100%;background:#17421E;border-radius:6px}
+.mori-atlas-other{grid-column:1/-1}.mori-atlas-other .mori-atlas-summary{display:none}.mori-atlas-other .mori-atlas-cities{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:24px}.mori-atlas-other .mori-atlas-city+.mori-atlas-city{border:0}
+@media(max-width:1100px){.mori-atlas{grid-template-columns:repeat(2,minmax(0,1fr))}.mori-atlas-zone:nth-child(3){grid-column:1/-1}.mori-atlas-zone:nth-child(3) .mori-atlas-cities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.mori-atlas-zone:nth-child(3) .mori-atlas-city+.mori-atlas-city{border:0}}
+@media(max-width:700px){.mori-atlas{grid-template-columns:minmax(0,1fr);gap:20px}.mori-atlas-zone:nth-child(3) .mori-atlas-cities{display:block}.mori-atlas-zone:nth-child(3) .mori-atlas-city+.mori-atlas-city{border-top:1px solid #e9eee9}.mori-atlas-zone-heading{padding:22px 20px 12px}.mori-atlas-summary{margin:0 20px}.mori-atlas-cities{padding:0 20px}.mori-atlas-measures{gap:16px}.mori-atlas-other .mori-atlas-cities{display:block}.mori-platform-identity{height:68px;gap:12px}.mori-platform-identity img{height:48px;width:48px}}

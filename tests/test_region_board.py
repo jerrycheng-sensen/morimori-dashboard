@@ -42,9 +42,24 @@ def test_zero_unknown_and_currency_shares_never_become_fake_zero_or_cross_curren
 def test_board_and_image_include_all_figures_without_hover_and_escape_text():
     rows=scope_rows(pd.DataFrame([row('google','桃園',100,2)]),'Google')
     html=board_html(rows,'Google','TWD')
-    assert '$100' in html and '100.0%' in html and '$50' in html and '2<small> 組' in html
+    assert '$100' in html and '100.0%' in html and '$50' in html and '2<em> 組' in html
     assert 'title=' not in html and '全門店' in html and '無符合廣告' in html
     svg=board_svg(rows,'Google','TWD','<script>','2026-01-01 2026-01-07'.split())
     ET.fromstring(svg)
     assert '&lt;script&gt;' in svg and '100.0%' in svg and '$50' in svg and '2026-01-01' in svg
     assert len(visible_rows(rows))==7
+    assert 'TWD' not in html and 'TWD' not in svg
+    assert all(zone in html and zone in svg for zone in ['北區','中區','南區'])
+
+
+def test_zone_totals_are_exact_weighted_and_do_not_distribute_all_store():
+    from mori.region_board import zone_groups,zone_total
+    rows=scope_rows(pd.DataFrame([row(name='桃園',spend=100,conversions=1),row(name='新竹',spend=900,conversions=3),row(name='全門店',spend=1000,conversions=2)]))
+    groups=dict(zone_groups(rows))
+    north=zone_total(groups['北區'])
+    assert north['spend']==1000 and north['bookings']==4 and north['cpa']==250
+    assert north['spend_share']==Decimal('.5')
+    assert zone_total(groups['全門店與其他'])['spend']==1000
+    assert zone_total(groups['中區'])['spend'] is None
+    rows=scope_rows(pd.DataFrame([row('google','桃園',100,1)]),'雙平台',{'meta'})
+    assert zone_total(dict(zone_groups(rows))['北區'])['spend'] is None

@@ -81,7 +81,7 @@ def joint_projects(projects,cfg=None,expected_platforms=None):
         if not comps: return None,'尚無已確認的雙平台訂位資料。'
         if any(c.get('bookings_valid',p.get('bookings_valid',False)) is False for c in comps):
             return None,'部分平台的歷史訂位事件尚未核對；請先完成事件核對，不再以 Meta 訂位搭配雙平台成本推估。'
-        if p.get('currency')!='TWD': return None,'檔期幣別需為 TWD。'
+        if p.get('currency')!='TWD': return None,'檔期幣別需為台幣。'
         daily={}
         for c in comps:
             for r in c['rows']:
