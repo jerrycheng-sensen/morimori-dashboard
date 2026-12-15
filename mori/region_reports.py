@@ -95,7 +95,6 @@ def region_bundle(frame, settings, selected, period, view, missing_platforms=())
 def render_regions(frame, settings, selected, period, view, missing_platforms=()):
     import pandas as pd
     import streamlit as st
-    from mori.chart_exports import render_chart
     from mori.overview_presenter import whole, whole_cash
     from mori.money_display import money_text
     from mori.report_exports import render_direct_downloads
@@ -114,37 +113,40 @@ def render_regions(frame, settings, selected, period, view, missing_platforms=()
     work = classified_frame(frame)
     if work.region.isin(('多地區／待確認', '未分類', '名稱待核對')).any():
         st.warning('部分名稱尚無法歸入單一地區，已另外列示並保留花費；請展開「地區認列明細」核對。')
-    lookup = {(r['currency'], r['region'], r['platform']): r for r in platforms}
-    for currency in sorted({r['currency'] for r in combined}):
-        st.markdown('### '+str(currency)+'｜各地區比較')
+    from mori.region_board import scope_rows, board_html, board_svg
+    from mori.chart_exports import image_download
+    heading, switch = st.columns([1.6, 1], vertical_alignment='bottom')
+    heading.markdown('### 各地區投入與訂位')
+    with switch:
+        choice = st.radio('平台', ['雙平台','Meta','Google'], horizontal=True, key='region_platform')
+    st.caption('所有數字直接顯示，不需滑鼠移入。占比＝該地區 ÷ 目前所選平台、專案與期間的總量；全門店與待確認資料也納入分母。')
+    scoped = scope_rows(frame, choice, missing_platforms, prepared=(combined, platforms))
+    if choice != '雙平台' and {'Meta':'meta','Google':'google'}[choice] in missing_platforms:
+        st.warning(choice+' 尚未完整讀取；不以零或另一平台的數據代替。')
+    for currency in sorted({r['currency'] for r in scoped}):
+        rows = [r for r in scoped if r['currency']==currency]
+        st.markdown('#### '+str(currency)+'｜'+choice)
+        st.html(board_html(rows,choice,str(currency)))
+        from mori.overview_data import project_groups
+        title = project_groups(settings).get(selected,{}).get('name','全部帳號成效')
+        image_download(board_svg(rows,choice,str(currency),title,period),'region_board_'+str(currency),svg=True,label='下載目前地區圖表')
+    with st.expander('查看雙平台完整數字明細'):
+        lookup = {(r['currency'], r['region'], r['platform']): r for r in platforms}
         visible = []
-        for r in (r for r in combined if r['currency'] == currency):
-            meta, google = (lookup[(currency, r['region'], p)] for p in ('meta', 'google'))
-            visible.append({'地區': r['region'], '狀態': {'ok':'已讀取', 'partial':'資料未完整', 'no_matching_ads':'無符合資料'}[r['status']],
-                '花費': money_text(r['spend']), '訂位': whole(r['bookings']), 'CPA': whole_cash(r['cpa']),
-                '花費占比': '—' if r['spend_share'] is None else f"{r['spend_share'] * 100:.1f}%",
-                '訂位占比': '—' if r['booking_share'] is None else f"{r['booking_share'] * 100:.1f}%",
-                'Meta 花費': money_text(meta['spend'], 'meta'), 'Meta 訂位': whole(meta['bookings']), 'Meta CPA': whole_cash(meta['cpa']),
-                'Google 花費': money_text(google['spend'], 'google'), 'Google 訂位': whole(google['bookings']), 'Google CPA': whole_cash(google['cpa'])})
-        st.dataframe(pd.DataFrame(visible), hide_index=True, width='stretch')
-        metric = st.radio('比較指標', ['廣告訂位', '廣告花費', 'CPA'], horizontal=True, key='region_chart_'+str(currency))
-        field = {'廣告訂位':'bookings', '廣告花費':'spend', 'CPA':'cpa'}[metric]
-        chart_data = [{'地區': r['region'], '平台': 'Meta' if r['platform']=='meta' else 'Google Ads', '數值': float(r[field])}
-                      for r in platforms if r['currency']==currency and r[field] is not None]
-        if chart_data:
-            render_chart(spec={'data': {'values': chart_data}, 'height': 380, 'mark': {'type':'bar','cornerRadiusEnd':4},
-                'encoding': {'y': {'field':'地區', 'type':'nominal', 'sort':list(REGION_ORDER), 'title':None},
-                    'yOffset': {'field':'平台'},
-                    'x': {'field':'數值', 'type':'quantitative', 'title':metric, 'axis':{'format':',.0f'}},
-                    'color': {'field':'平台', 'type':'nominal', 'scale':{'domain':['Meta','Google Ads'], 'range':['#0866FF','#D99A00']}},
-                    'tooltip': [{'field':'地區'}, {'field':'平台'}, {'field':'數值', 'type':'quantitative', 'title':metric, 'format':',.2f'}]},
-                'config': {'font':'Microsoft JhengHei', 'view':{'stroke':None}, 'axis':{'labelFontSize':16,'titleFontSize':16}, 'legend':{'labelFontSize':16}}}, width='stretch')
-        else:
-            st.info('本次沒有可繪製的完整'+metric+'資料。')
+        for r in combined:
+            meta, google = (lookup[(r['currency'], r['region'], p)] for p in ('meta', 'google'))
+            visible.append({'幣別':r['currency'],'地區':r['region'], '花費':money_text(r['spend']),
+                '訂位':whole(r['bookings']),'CPA':whole_cash(r['cpa']),
+                '花費占比':'—' if r['spend_share'] is None else f"{r['spend_share']*100:.1f}%",
+                '訂位占比':'—' if r['booking_share'] is None else f"{r['booking_share']*100:.1f}%",
+                'Meta 花費':money_text(meta['spend'],'meta'),'Meta 訂位':whole(meta['bookings']),'Meta CPA':whole_cash(meta['cpa']),
+                'Google 花費':money_text(google['spend'],'google'),'Google 訂位':whole(google['bookings']),'Google CPA':whole_cash(google['cpa'])})
+        st.dataframe(pd.DataFrame(visible),hide_index=True,width='stretch')
     st.caption('花費為廣告後台未稅金額。CPA＝同地區總花費 ÷ 總訂位，不平均每日 CPA。訂位及 CPA 顯示整數，計算與匯出保留原始精度。雙平台訂位未去重。')
     with st.expander('地區認列明細'):
         st.dataframe(pd.DataFrame([{'平台':'Meta' if r['platform']=='meta' else 'Google Ads', '地區':r['region'],
             '認列欄位':'廣告組合名稱' if r['platform']=='meta' else '廣告活動名稱', '名稱':r['source_name']} for r in name_mapping(frame)]), hide_index=True, width='stretch')
         st.caption('採用本次 API 取得的名稱，無法還原改名前的歷史地區。多個地區或同時含全門店與地區，均列待確認，不重複計算。不以其他欄位猜測地區。')
     st.markdown('### 下載地區完整資料')
+    st.caption('完整報表保留雙平台明細；上方圖表圖片依目前選擇的平台下載。')
     render_direct_downloads(export_factory,export_source,key='region_export_footer',cache_key='region_export',inline=True)

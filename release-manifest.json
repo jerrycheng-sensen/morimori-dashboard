@@ -145,6 +145,8 @@
     "tests/test_overview_performance.py",
     "OVERVIEW_PERFORMANCE.md",
     "mori/overview_snapshots.py",
-    "tests/test_overview_snapshots.py"
+    "tests/test_overview_snapshots.py",
+    "mori/region_board.py",
+    "tests/test_region_board.py"
   ]
 }

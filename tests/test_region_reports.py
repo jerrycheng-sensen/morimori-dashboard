@@ -108,10 +108,12 @@ finally:
     assert not app.exception
     assert any('地區成效' in x.value for x in app.markdown)
     assert any('Meta 花費' in x.value.columns for x in app.dataframe)
-    alt.Chart.from_dict(app.session_state['chart_specs'][0],validate=True)
-    app.radio(key='region_chart_TWD').set_value('CPA').run(timeout=20)
-    assert not app.exception
-    assert app.session_state['chart_specs'][0]['encoding']['x']['title']=='CPA'
+    snapshot=app.session_state['view'].copy()
+    assert any('mori-region-board' in str(x.proto) for x in app.get('html'))
+    for choice in ['Meta','Google','雙平台']:
+        app.radio(key='region_platform').set_value(choice).run(timeout=20)
+        assert not app.exception and app.session_state['view']==snapshot
+    assert not app.session_state['chart_specs']
     assert len(app.get('download_button')) >= 3
     holder=app.session_state['region_export_deferred'][1]
     assert holder.report is None
