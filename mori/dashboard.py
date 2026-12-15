@@ -118,6 +118,8 @@ def overview_controls(names, settings=None):
         with d.popover('查詢設定', icon=':material/tune:', width='stretch'):
             keys = st.multiselect('廣告帳號', list(names), default=list(names), format_func=names.get, key='overview_accounts')
             st.toggle('明細含服務費與稅', value=False, key='overview_cash')
+            st.checkbox('同步更新歷史檔期平均線（會增加讀取時間）', value=False, key='overview_refresh_benchmarks')
+            st.caption('預設只更新本次專案；歷史平均線沿用本次瀏覽已載入的版本，首次需勾選後按讀取數據。')
             st.caption('首頁廣告花費與 CPA 固定為後台未稅；淨利依本檔設定計算，廣告後淨利率不重複扣成本。')
         st.session_state.overview_query_has_cash = True
         if selected != 'all':

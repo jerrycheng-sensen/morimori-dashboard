@@ -92,6 +92,8 @@ render_workspace(st.session_state.view,['m','g'],('2026-05-29','2026-07-19'),st.
     assert not app.exception
     app.toggle(key='overview_cash').set_value(True).run()
     assert not app.exception
+    app.session_state['overview_details_google_TWD']=True
+    app.run()
     app.radio(key='overview_type_google').set_value('全部').run()
     assert not app.exception
     assert any('Google' in m.value for m in app.markdown)

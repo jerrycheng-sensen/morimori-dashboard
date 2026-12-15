@@ -416,6 +416,9 @@ def test_overview_redesign_comparison_and_local_filters_reuse_loaded_snapshot(mo
     assert view['loaded_keys'] == ['demo_meta','demo_google']
     assert any('廣告訂位' in str(m.proto) and 'mori-overview-card' in str(m.proto) for m in app.get('html'))
     assert any('預估營收' in str(m.proto) and 'mori-overview-card' in str(m.proto) for m in app.get('html'))
+    assert not any(r.key=='overview_type_meta' for r in app.radio)
+    app.session_state['overview_details_meta_TWD']=True
+    app.run()
     app.radio(key='overview_type_meta').set_value('全部').run()
     assert not app.exception
     assert app.session_state['report_view'] == view

@@ -135,12 +135,17 @@ render_workspace(st.session_state.view,['m','g'],('2026-10-01','2026-10-02'),{},
     view = {'reports': reports, 'keys': ['m', 'g'], 'loaded_keys': ['m', 'g'],
             'period': ('2026-10-01', '2026-10-02'), 'at': '2026-11-29T22:00:00+08:00'}
     app.session_state['view'] = view
+    app.session_state['overview_details_meta_TWD']=True
+    app.session_state['overview_details_google_TWD']=True
     app.run()
     assert not app.exception
     app.radio(key='overview_detail_level_meta').set_value('ad').run()
     app.radio(key='overview_detail_columns_meta').set_value('全部指標').run()
     app.selectbox(key='overview_trend_metric').set_value('ctr').run()
     assert not app.exception and app.session_state['view'] == view
+    assert 'overview_export_cache' not in app.session_state
+    app.button(key='overview_export_prepare').click().run()
+    assert not app.exception
     workbook = load_workbook(io.BytesIO(app.session_state['overview_export_cache'][1]))
     assert {'activity_summary', 'basic_demand', 'current_budget_settings', 'google_search_shares', 'effective_economics'} <= set(workbook.sheetnames)
     app.radio(key='overview_type_google').set_value('全部').run()

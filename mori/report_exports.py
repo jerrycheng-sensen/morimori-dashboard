@@ -216,6 +216,37 @@ def xlsx_bytes(report):
 def json_bytes(report):return json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False).encode('utf-8')
 
 
+def render_lazy_downloads(factory, source, key='overview_export', title='匯出完整資料', inline=False):
+    """Build expensive complete reports only on demand, inside an isolated fragment."""
+    import streamlit as st
+    from contextlib import nullcontext
+
+    @st.fragment
+    def controls():
+        with nullcontext() if inline else st.popover(title, icon=':material/download:', width='stretch'):
+            cache_key = key+'_prepared'
+            cached = st.session_state.get(cache_key)
+            if cached and cached[0] != source:
+                st.session_state.pop(cache_key, None)
+                st.session_state.pop(key+'_cache', None)
+                cached = None
+            st.caption('瀏覽頁面不預先產生匯出檔；按下準備後，再選格式下載。不會重新查詢廣告 API。')
+            if st.button('準備下載檔案', key=key+'_prepare', width='stretch'):
+                try:
+                    with st.spinner('正在整理完整報表…'):
+                        report = factory()
+                    cached = (source, report)
+                    st.session_state[cache_key] = cached
+                except Exception:
+                    st.session_state.pop(cache_key, None)
+                    st.session_state.pop(key+'_cache', None)
+                    cached = None
+                    st.error('報表未能產生；資料仍保留，請重試。未提供舊檔或不完整檔案。')
+            if cached:
+                render_downloads(cached[1], key=key, inline=True)
+    controls()
+
+
 def render_downloads(report,key='overview_export',title='匯出完整資料',inline=False):
     import streamlit as st
     from contextlib import nullcontext
