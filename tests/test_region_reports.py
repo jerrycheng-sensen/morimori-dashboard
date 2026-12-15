@@ -110,8 +110,9 @@ finally:
     assert any('Meta 花費' in x.value.columns for x in app.dataframe)
     snapshot=app.session_state['view'].copy()
     assert any('mori-region-board' in str(x.proto) for x in app.get('html'))
-    for choice in ['Meta','Google','雙平台']:
-        app.radio(key='region_platform').set_value(choice).run(timeout=20)
+    for choice,key in [('Meta','meta'),('Google','google'),('雙平台','combined')]:
+        app.button(key='region_platform_'+key).click().run(timeout=20)
+        assert app.session_state['region_platform']==choice
         assert not app.exception and app.session_state['view']==snapshot
     assert not app.session_state['chart_specs']
     assert len(app.get('download_button')) >= 3

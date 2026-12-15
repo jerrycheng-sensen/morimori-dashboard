@@ -65,5 +65,5 @@ def project_table(rows):
         has_giveaway=(only.get('ad_count') or 0)>0
         badge=('含 '+str(only['ad_count'])+' 則抽獎廣告') if has_giveaway else '無抽獎廣告' if bykey.get('without',{}).get('classification_complete') else '名稱待核對'
         cells=''.join('<td>'+cost(bykey.get(k,{}).get('cpe'))+'</td>' for k in ('all','without','only'))
-        body+='<tr><td><strong>'+escape(first['project_name'])+'</strong><small>'+escape(currency)+'</small></td><td><span class="mori-bench-tag">'+badge+'</span></td>'+cells+'</tr>'
+        body+='<tr><td><strong>'+escape(first['project_name'])+'</strong><small>'+escape('' if currency=='TWD' else currency)+'</small></td><td><span class="mori-bench-tag">'+badge+'</span></td>'+cells+'</tr>'
     return '<div class="mori-bench-table" tabindex="0"><table><thead><tr><th>來源專案</th><th>投放內容</th><th>全案 CPE</th><th>排除抽獎 CPE</th><th>僅抽獎 CPE</th></tr></thead><tbody>'+body+'</tbody></table></div>'

@@ -231,7 +231,7 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
     render_direct_downloads(export_factory,export_source,key='overview_export')
     # No cross-currency totals, including allocation and daily averages.
     for currency, values in shown.groupby('currency'):
-        if shown.currency.nunique()>1:
+        if shown.currency.nunique()>1 and currency!='TWD':
             st.subheader(currency)
         data = {p: metrics(values[values.platform==p]) for p in ('meta','google')}
         missing = {p: values[values.platform==p].empty or bool({k for k in relevant if account_by_key[k]['platform']==p}-loaded) for p in data}
@@ -302,7 +302,7 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
     st.markdown('## 平台成效')
     platform = 'all'
     for currency, values in shown.groupby('currency'):
-        if shown.currency.nunique()>1:
+        if shown.currency.nunique()>1 and currency!='TWD':
             st.subheader(currency)
         total=metrics(values,cash,cfg)['spend']
         lanes=st.columns(2,gap='medium')
@@ -343,7 +343,7 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
     if not incomplete:
         for currency,values in shown.groupby('currency'):
             rows=basic_demand_rows(values,basis_period,cash,cfg)
-            if shown.currency.nunique()>1: st.subheader(currency)
+            if shown.currency.nunique()>1 and currency!='TWD': st.subheader(currency)
             st.html('<div class="mori-basic-grid">'+''.join(basic_card(row) for row in rows)+'</div>')
         st.caption('既有需求的投放實績；每日平均含未投放日，這不是預算上限預測。')
         with st.expander('基本需求計算明細'):

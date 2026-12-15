@@ -165,7 +165,7 @@ def fit_portfolios(projects,through,cfg=None):
         if not parts:
             models[platform]={'status':'missing','reason':'尚無此平台的檔期明細。'};continue
         if any(p.get('currency')!='TWD' for p in parts):
-            models[platform]={'status':'needs_review','reason':'模型只合併 TWD 檔期。'};continue
+            models[platform]={'status':'needs_review','reason':'模型只合併台幣檔期。'};continue
         if cfg['allocation_mode']=='specified' and any(c['kind']=='其他／待分類' and dec(c['spend'])>0 for p in parts for c in p['components']):
             models[platform]={'status':'needs_review','reason':'仍有未分類花費，不能當作指定配置。'};continue
         if platform=='meta' and cfg['allocation_mode']=='specified':
