@@ -111,7 +111,7 @@ if st.session_state.get('last_navigation_page') != page:
     st.session_state.last_navigation_page = page
 st.sidebar.caption("台灣時間 " + datetime.now(TAIPEI).strftime("%Y/%m/%d %H:%M"))
 with st.sidebar.expander("系統資訊與外觀"):
-    st.caption("系統版本：2026.12.15.78")
+    st.caption("系統版本：2026.12.15.79")
     motion_preferences()
     logo = st.file_uploader("品牌 Logo（此次瀏覽使用）", type=["png", "jpg", "jpeg"])
     if logo:
@@ -243,7 +243,7 @@ if page == "數據總覽":
                         earlier = previous_period(period)
                         previous_reports, previous_errors = load_period(*earlier) if compare else ([], [])
                     from mori.overview_loading import fetch_overview_account
-                    from mori.overview_benchmarks import collect_benchmarks
+                    from mori.overview_performance import optional_benchmarks
                     history_cache={}
                     if overview_project_id!='all':
                         history_cache={(r['account_key'],str(period[0]),str(period[1]),overview_project_id):r for r in reports}
@@ -256,8 +256,11 @@ if page == "數據總覽":
                         result=fetch_overview_account(account,provider_for(account,creds),start,end,settings,gid)
                         history_cache[cache_key]=result
                         return result
-                    with st.spinner('更新全部檔期的平均基準線…'):
-                        benchmarks=collect_benchmarks(settings,keys,datetime.now(TAIPEI).date(),load_history)
+                    from contextlib import nullcontext
+                    refresh_history = bool(st.session_state.get('overview_refresh_benchmarks', False))
+                    with st.spinner('更新全部檔期的平均基準線…') if refresh_history else nullcontext():
+                        benchmarks=optional_benchmarks(st.session_state,settings,keys,datetime.now(TAIPEI).date(),load_history,
+                            refresh=refresh_history,context=hashlib.sha256(json.dumps(creds,sort_keys=True).encode()).hexdigest())
                     st.session_state.report_view = {'benchmarks':benchmarks,'reports': reports, 'errors': errors, 'keys': keys,
                         'project_id': st.session_state.get('overview_query_project', 'all'),
                         'loaded_keys': [r['account_key'] for r in reports], 'period': tuple(map(str, period)),

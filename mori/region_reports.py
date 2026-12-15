@@ -98,7 +98,8 @@ def render_regions(frame, settings, selected, period, view, missing_platforms=()
     from mori.chart_exports import render_chart
     from mori.overview_presenter import whole, whole_cash
     from mori.money_display import money_text
-    from mori.report_exports import render_downloads
+    from mori.report_exports import render_lazy_downloads
+    from mori.overview_performance import export_signature
 
     st.markdown('## 地區成效')
     st.caption('Meta 依廣告組合名稱；Google Ads 依廣告活動名稱。全門店獨立列示，不分攤到縣市。')
@@ -143,4 +144,5 @@ def render_regions(frame, settings, selected, period, view, missing_platforms=()
             '認列欄位':'廣告組合名稱' if r['platform']=='meta' else '廣告活動名稱', '名稱':r['source_name']} for r in name_mapping(frame)]), hide_index=True, width='stretch')
         st.caption('採用本次 API 取得的名稱，無法還原改名前的歷史地區。多個地區或同時含全門店與地區，均列待確認，不重複計算。不以其他欄位猜測地區。')
     st.markdown('### 下載地區完整資料')
-    render_downloads(region_bundle(frame, settings, selected, period, view, missing_platforms), key='region_export', inline=True)
+    render_lazy_downloads(lambda: region_bundle(frame, settings, selected, period, view, missing_platforms),
+        export_signature(settings,selected,period,view,extra=sorted(missing_platforms)),key='region_export',inline=True)

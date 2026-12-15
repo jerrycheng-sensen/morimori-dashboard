@@ -277,6 +277,11 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
             st.write('Meta 服務費 '+money_text(finance['platforms']['meta']['fee'])+'；Google 服務費 '+money_text(finance['platforms']['google']['fee'])+'；稅合計 '+money_text(f['tax']))
             st.caption('平台可能重複認列同一筆訂位，也不代表所有訂位都是廣告新增；此處不是公司實際營收或淨利。')
         st.caption('訂位組數與 CPA 四捨五入顯示；占比及營收、淨利仍以未四捨五入資料計算。花費為後台未稅金額；雙平台訂位可能重複歸因，營收與淨利占比均為歸因試算，非實際財務分帳。')
+        history = view.get('benchmarks', {})
+        if history.get('not_loaded'):
+            st.caption('歷史平均線尚未載入；如需比較，可在「查詢設定」勾選同步更新歷史檔期平均線，再按讀取數據。')
+        elif history.get('updated_at'):
+            st.caption('歷史平均線更新時間：'+str(history['updated_at'])+'；與本次專案資料的更新時間分開。')
         trend_chart(values,cfg,False,'_'+str(currency) if shown.currency.nunique()>1 else '',finance=finance,benchmarks=view.get('benchmarks'),settings=settings,reports=view['reports'],period=view['period'])
         composition_html=compositions(values,missing,budget=budget,spend=raw if not incomplete else None,period_complete=complete_period)
         st.html(composition_html)
@@ -303,22 +308,23 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
                 st.html(platform_card(label,p,m,divide(m['spend']*100,total)))
                 st.markdown('#### '+('四大核心效益' if p=='meta' else '搜尋與 PMAX'))
                 render_effects(values,p,view['reports'],view['period'],cash,cfg)
-                with st.expander(label+' 完整指標與廣告明細'):
-                    scope_key = p + ('_'+str(currency) if shown.currency.nunique()>1 else '')
-                    types=sorted({activity_type(r) for r in part.to_dict('records')})
-                    chosen=st.radio(label+' 深入查看',['全部',*types],horizontal=True,key='overview_type_'+scope_key)
-                    detail=part if chosen=='全部' else part.loc[[activity_type(r)==chosen for r in part.to_dict('records')]]
-                    purposes=sorted({strategy(r) for r in detail.to_dict('records')})
-                    purpose=st.selectbox('投放用途',['全部',*purposes],key='overview_strategy_'+scope_key)
-                    if purpose!='全部':
-                        detail=detail.loc[[strategy(r)==purpose for r in detail.to_dict('records')]]
-                    if p=='google':
-                        st.markdown('**整段搜尋曝光占比**')
-                        metric_table(campaign_shares(detail,view['reports'],view['period']))
-                        with st.expander('每日搜尋曝光占比'):
-                            metric_table(campaign_shares(detail,view['reports']))
-                        st.caption('PMAX 預算流失占比不適用。部分廣告／素材群組不借用整個活動的占比。')
-                    render_detail(detail,cash,cfg,scope_key,view['reports'],view['period'])
+                with st.expander(label+' 完整指標與廣告明細', key='overview_details_'+p+'_'+str(currency), on_change='rerun') as detail_panel:
+                    if detail_panel.open:
+                        scope_key = p + ('_'+str(currency) if shown.currency.nunique()>1 else '')
+                        types=sorted({activity_type(r) for r in part.to_dict('records')})
+                        chosen=st.radio(label+' 深入查看',['全部',*types],horizontal=True,key='overview_type_'+scope_key)
+                        detail=part if chosen=='全部' else part.loc[[activity_type(r)==chosen for r in part.to_dict('records')]]
+                        purposes=sorted({strategy(r) for r in detail.to_dict('records')})
+                        purpose=st.selectbox('投放用途',['全部',*purposes],key='overview_strategy_'+scope_key)
+                        if purpose!='全部':
+                            detail=detail.loc[[strategy(r)==purpose for r in detail.to_dict('records')]]
+                        if p=='google':
+                            st.markdown('**整段搜尋曝光占比**')
+                            metric_table(campaign_shares(detail,view['reports'],view['period']))
+                            with st.expander('每日搜尋曝光占比'):
+                                metric_table(campaign_shares(detail,view['reports']))
+                            st.caption('PMAX 預算流失占比不適用。部分廣告／素材群組不借用整個活動的占比。')
+                        render_detail(detail,cash,cfg,scope_key,view['reports'],view['period'])
     st.markdown('## 基本需求承接')
     basis_period=view['period']
     if group:
@@ -348,9 +354,11 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
     with st.expander('檔期平均基準線的資料與算法'):
         snapshot=view.get('benchmarks',{})
         for error in snapshot.get('errors',[]):st.warning(error)
-        st.caption('只納入專案預算分類為檔期的專案；每次讀取數據重新讀取 API。每日平均包含走期內未投放日；CPA、CPC、CTR、CPM 均以總分子 ÷ 總分母計算，不平均每日比率。重複歸案不建立基準線。')
+        st.caption('只納入專案預算分類為檔期的專案；於查詢設定勾選更新後才重新讀取歷史 API。每日平均包含走期內未投放日；CPA、CPC、CTR、CPM 均以總分子 ÷ 總分母計算，不平均每日比率。重複歸案不建立基準線。')
         metric_table([{'專案':e['name'],'平台':e['platform'],'開始':e['start'],'結束':e['end'],'天數':e['days']} for e in snapshot.get('projects',[])])
     # All exports share one allowlisted source, not the formatted UI tables.
     with st.expander('下載報表'):
-        from mori.report_exports import overview_bundle, render_downloads
-        render_downloads(overview_bundle(shown,settings,selected,view['period'],view,cash),'overview_export')
+        from mori.report_exports import overview_bundle, render_lazy_downloads
+        from mori.overview_performance import export_signature
+        render_lazy_downloads(lambda: overview_bundle(shown,settings,selected,view['period'],view,cash),
+            export_signature(settings,selected,view['period'],view,extra=cash),'overview_export',inline=True)

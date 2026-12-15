@@ -140,6 +140,9 @@
     "tools/check_runner.py",
     "mori/region_reports.py",
     "tests/test_region_reports.py",
-    "REGION_PERFORMANCE.md"
+    "REGION_PERFORMANCE.md",
+    "mori/overview_performance.py",
+    "tests/test_overview_performance.py",
+    "OVERVIEW_PERFORMANCE.md"
   ]
 }
