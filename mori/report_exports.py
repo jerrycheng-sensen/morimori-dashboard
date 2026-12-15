@@ -247,6 +247,42 @@ def render_lazy_downloads(factory, source, key='overview_export', title='匯出�
     controls()
 
 
+class DeferredExport:
+    """Per-scope immutable factory; the download thread never touches Streamlit."""
+    def __init__(self, factory):
+        from threading import RLock
+        self.factory, self.report, self.files, self.lock = factory, None, {}, RLock()
+
+    def data(self, kind):
+        with self.lock:
+            if kind in self.files:
+                return self.files[kind]
+            try:
+                if self.report is None:
+                    self.report = self.factory()
+                result = {'CSV':csv_bytes, 'Excel':xlsx_bytes, 'JSON':json_bytes}[kind](self.report)
+                self.files[kind] = result
+                return result
+            except Exception:
+                raise RuntimeError('下載檔案產生失敗，請重試；未提供舊資料。') from None
+
+
+def render_direct_downloads(factory, source, key='overview_export', title='下載完整報表', inline=False, cache_key=None):
+    import streamlit as st
+    from contextlib import nullcontext
+    from functools import partial
+    slot=(cache_key or key)+'_deferred'
+    cached=st.session_state.get(slot)
+    if not cached or cached[0]!=source:
+        cached=(source,DeferredExport(factory))
+        st.session_state[slot]=cached
+    with nullcontext() if inline else st.popover(title,icon=':material/download:',width='stretch'):
+        st.caption('直接選擇格式下載；首次產檔在背景執行，不重查 API、不重跑整頁。同一份資料再次下載會重用檔案。')
+        for kind,ext,mime in [('CSV','csv','text/csv'),('Excel','xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),('JSON','json','application/json')]:
+            st.download_button('下載 '+kind,data=partial(cached[1].data,kind),file_name='mori-'+(cache_key or key)+'.'+ext,
+                mime=mime,key=key+'_'+ext,on_click='ignore',width='stretch')
+
+
 def render_downloads(report,key='overview_export',title='匯出完整資料',inline=False):
     import streamlit as st
     from contextlib import nullcontext

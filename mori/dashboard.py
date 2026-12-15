@@ -106,7 +106,7 @@ def overview_controls(names, settings=None):
         options = ['all', *groups]
         if st.session_state.get('overview_query_project', 'all') not in options:
             st.session_state.overview_query_project = 'all'
-        a, b, c, d = st.columns([2.2, 1.3, 1, .9], vertical_alignment='bottom')
+        a, b, c, e, d = st.columns([2.2, 1.3, 1, 1.4, .9], vertical_alignment='bottom')
         selected = a.selectbox('專案', options, format_func=lambda k: '全部帳號成效' if k == 'all' else groups[k]['name'], key='overview_query_project')
         from mori.overview_dates import date_picker
         today = datetime.now(TAIPEI).date()
@@ -115,11 +115,16 @@ def overview_controls(names, settings=None):
         with b:
             period=date_picker(today,project_period,selected)
         read = c.button('讀取數據', type='primary', icon=':material/refresh:', key='overview_read',width='stretch')
+        force = e.button('重新讀取歷史數據', key='overview_force_refresh', width='stretch',
+            help='重新向廣告平台查詢目前專案與期間；成功後取代保存快照。進行中專案也使用此按鈕更新。')
+        st.session_state.overview_force_refresh_requested = force
+        read = read or force
+        st.caption('已有快照即直接使用，不因重整或切頁重查 API。需要最新資料時，按「重新讀取歷史數據」。')
         with d.popover('查詢設定', icon=':material/tune:', width='stretch'):
             keys = st.multiselect('廣告帳號', list(names), default=list(names), format_func=names.get, key='overview_accounts')
             st.toggle('明細含服務費與稅', value=False, key='overview_cash')
             st.checkbox('同步更新歷史檔期平均線（會增加讀取時間）', value=False, key='overview_refresh_benchmarks')
-            st.caption('預設只更新本次專案；歷史平均線沿用本次瀏覽已載入的版本，首次需勾選後按讀取數據。')
+            st.caption('歷史平均線需勾選後按「重新讀取歷史數據」才更新；一般讀取優先使用保存快照。')
             st.caption('首頁廣告花費與 CPA 固定為後台未稅；淨利依本檔設定計算，廣告後淨利率不重複扣成本。')
         st.session_state.overview_query_has_cash = True
         if selected != 'all':

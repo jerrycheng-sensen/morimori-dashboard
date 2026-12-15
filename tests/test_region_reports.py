@@ -112,7 +112,7 @@ finally:
     app.radio(key='region_chart_TWD').set_value('CPA').run(timeout=20)
     assert not app.exception
     assert app.session_state['chart_specs'][0]['encoding']['x']['title']=='CPA'
-    assert len(app.get('download_button'))==0
-    app.button(key='region_export_prepare').click().run(timeout=20)
-    assert not app.exception
-    assert len(app.get('download_button'))>=1
+    assert len(app.get('download_button')) >= 3
+    holder=app.session_state['region_export_deferred'][1]
+    assert holder.report is None
+    assert b'regional_summary' in holder.data('CSV')
