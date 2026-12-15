@@ -78,6 +78,8 @@ def ad_rows(frame,gid=None):
         safe={key:row.get(key) for key in ROW_FIELDS}
         from mori.giveaway_metrics import giveaway_status
         safe.update({'project_id':gid,'activity_type':activity_type(row),'strategy':strategy(row),'giveaway_group':giveaway_status(row)})
+        from mori.region_reports import region_for
+        safe['region'] = region_for(row)
         if row.get('spend_raw') is not None and pd.notna(row['spend_raw']):safe['spend']=row['spend_raw']
         if row.get('conversion_raw') is not None and pd.notna(row['conversion_raw']):safe['conversions']=row['conversion_raw']
         if row.get('platform')!='meta':
@@ -214,9 +216,10 @@ def xlsx_bytes(report):
 def json_bytes(report):return json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False).encode('utf-8')
 
 
-def render_downloads(report,key='overview_export',title='匯出完整資料'):
+def render_downloads(report,key='overview_export',title='匯出完整資料',inline=False):
     import streamlit as st
-    with st.popover(title,icon=':material/download:',width='stretch'):
+    from contextlib import nullcontext
+    with nullcontext() if inline else st.popover(title,icon=':material/download:',width='stretch'):
         st.caption('含專案規則、期間、經濟假設及未四捨五入明細。CSV 為長表；Excel 精確值以文字儲存。N/A＝不適用，空值＝未取得。')
         kind=st.radio('檔案格式',['Excel .xlsx','CSV','JSON'],horizontal=True,key=key+'_format')
         # Lazy generation; source digest covers every setting, no stale finance exports.
