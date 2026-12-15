@@ -28,6 +28,16 @@ def _plain(value):
     raise AppError('快照含不支援的資料格式，未寫入。')
 
 
+def _restore(value):
+    if isinstance(value, dict):
+        if set(value)=={'__mori_decimal__'}:
+            return Decimal(value['__mori_decimal__'])
+        return {k:_restore(v) for k,v in value.items()}
+    if isinstance(value,list):
+        return [_restore(v) for v in value]
+    return value
+
+
 def snapshot_key(settings, keys, period, selected, context):
     # Finance/display changes reuse raw ads; attribution and conversion changes do not.
     accounts = [a for a in settings.get('accounts', []) if a['key'] in keys]
@@ -87,7 +97,7 @@ class SnapshotCache:
         try:
             value=_plain(payload)
             sha=self.memory.get(key,(None,None))[1]
-            self._remember(key,value,sha)
+            self._remember(key,_restore(value),sha)
             if self.store is None:
                 return False
             raw=json.dumps(value,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode()
@@ -99,7 +109,7 @@ class SnapshotCache:
                 raise ValueError()
             new_sha=self.store.write('overview-snapshots/'+key+'.json',envelope,sha,
                 message='保存廣告資料快照 [skip ci]')
-            self._remember(key,value,new_sha)
+            self._remember(key,_restore(value),new_sha)
             return True
         except Exception:
             self.warning='本次資料可使用，但未能永久保存快照；重新開啟後可能需要再次讀取。'

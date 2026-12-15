@@ -22,6 +22,7 @@ def test_persistent_snapshot_survives_browser_restart_and_preserves_precision():
     assert cache.get('scope') is None
     view={'reports':[{'rows':[{'spend':Decimal('123.00000000000000000001')}]}], 'at':'original', 'token':'secret'}
     assert cache.put('scope',view)
+    assert cache.get('scope')['reports']==view['reports']
     assert 'secret' not in str(store.data)
     fresh=SnapshotCache(store,{})
     got=fresh.get('scope')
