@@ -111,7 +111,7 @@ if st.session_state.get('last_navigation_page') != page:
     st.session_state.last_navigation_page = page
 st.sidebar.caption("台灣時間 " + datetime.now(TAIPEI).strftime("%Y/%m/%d %H:%M"))
 with st.sidebar.expander("系統資訊與外觀"):
-    st.caption("系統版本：2026.12.15.79")
+    st.caption("系統版本：2026.12.15.80")
     motion_preferences()
     logo = st.file_uploader("品牌 Logo（此次瀏覽使用）", type=["png", "jpg", "jpeg"])
     if logo:
@@ -219,7 +219,21 @@ if page == "數據總覽":
             render_category(settings,category_fetch)
         else:
             keys, period, compare, read = overview_controls(names, settings)
-            if read:
+            from mori.overview_snapshots import SnapshotCache, snapshot_key
+            overview_project_id = st.session_state.get('overview_query_project', 'all')
+            snapshot_context = hashlib.sha256(json.dumps([creds, str(secret('STATE_REPO')), str(secret('STATE_BRANCH'))],sort_keys=True).encode()).hexdigest()
+            snapshots = SnapshotCache(None if demo else store, st.session_state.setdefault('overview_snapshot_memory', {}))
+            scope = snapshot_key(settings,keys,period,overview_project_id,snapshot_context) if len(period)==2 and keys else None
+            cached_view = snapshots.get(scope) if scope else None
+            force_refresh = st.session_state.get('overview_force_refresh_requested', False)
+            st.session_state.overview_using_snapshot = bool(cached_view)
+            if cached_view:
+                cached_view['period'] = tuple(cached_view['period'])
+                cached_view['previous_period'] = tuple(cached_view.get('previous_period', ()))
+                st.session_state.report_view = cached_view
+            if snapshots.warning:
+                st.warning(snapshots.warning)
+            if read and (force_refresh or not cached_view):
                 if len(period) != 2 or not keys:
                     st.error('請選擇完整日期與至少一個帳號。')
                 else:
@@ -267,6 +281,16 @@ if page == "數據總覽":
                         'at': datetime.now(TAIPEI).isoformat(), 'comparison': compare,
                         'previous_reports': previous_reports, 'previous_errors': previous_errors,
                         'previous_period': tuple(map(str, earlier))}
+                    st.session_state.overview_using_snapshot = False
+                    complete = not errors and set(keys)=={r['account_key'] for r in reports}
+                    if complete:
+                        snapshots.put(scope,st.session_state.report_view)
+                    elif cached_view:
+                        st.session_state.overview_using_snapshot = True
+                        st.session_state.report_view = {**cached_view,
+                            'refresh_errors':errors or ['部分帳號未完成；保留上次完整快照。']}
+                    if snapshots.warning:
+                        st.warning(snapshots.warning)
             @st.fragment
             def overview_fragment(view):
                 render_overview(view, keys, period, settings, names, account_by_key, save_settings=save_settings)

@@ -213,6 +213,10 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
     status = '部分輔助指標待補 · 詳見頁尾' if warnings else '資料已載入'
     st.html('<div class="mori-overview-context"><strong>'+escape(title)+'</strong><span><i class="'+('pending' if warnings else '')+'"></i>'
         +escape(status)+' · 更新 '+escape(updated)+'</span></div>')
+    if st.session_state.get('overview_using_snapshot'):
+        st.caption('使用保存快照 · '+updated+'；重整及切頁不重查廣告 API。平台可能回補歸因，需更新時請按「重新讀取歷史數據」。')
+    for error in view.get('refresh_errors', []):
+        st.warning('更新失敗，保留上次完整快照：'+str(error))
     if incomplete:
         st.error('部分帳號尚未完整讀取，整體投入暫不顯示。已成功的平台仍可查看。')
     if st.session_state.get('overview_report_mode') == '地區成效':
@@ -220,6 +224,11 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
         missing_platforms = {account_by_key[k]['platform'] for k in relevant-loaded}
         render_regions(shown, settings, selected, view['period'], view, missing_platforms)
         return
+    from mori.report_exports import overview_bundle, render_direct_downloads
+    from mori.overview_performance import export_signature
+    export_factory = lambda: overview_bundle(shown,settings,selected,view['period'],view,cash)
+    export_source = export_signature(settings,selected,view['period'],view,extra=cash)
+    render_direct_downloads(export_factory,export_source,key='overview_export')
     # No cross-currency totals, including allocation and daily averages.
     for currency, values in shown.groupby('currency'):
         if shown.currency.nunique()>1:
@@ -358,7 +367,4 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
         metric_table([{'專案':e['name'],'平台':e['platform'],'開始':e['start'],'結束':e['end'],'天數':e['days']} for e in snapshot.get('projects',[])])
     # All exports share one allowlisted source, not the formatted UI tables.
     with st.expander('下載報表'):
-        from mori.report_exports import overview_bundle, render_lazy_downloads
-        from mori.overview_performance import export_signature
-        render_lazy_downloads(lambda: overview_bundle(shown,settings,selected,view['period'],view,cash),
-            export_signature(settings,selected,view['period'],view,extra=cash),'overview_export',inline=True)
+        render_direct_downloads(export_factory,export_source,key='overview_export_footer',cache_key='overview_export',inline=True)

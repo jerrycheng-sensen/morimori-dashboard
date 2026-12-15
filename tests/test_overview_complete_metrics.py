@@ -144,9 +144,10 @@ render_workspace(st.session_state.view,['m','g'],('2026-10-01','2026-10-02'),{},
     app.selectbox(key='overview_trend_metric').set_value('ctr').run()
     assert not app.exception and app.session_state['view'] == view
     assert 'overview_export_cache' not in app.session_state
-    app.button(key='overview_export_prepare').click().run()
-    assert not app.exception
-    workbook = load_workbook(io.BytesIO(app.session_state['overview_export_cache'][1]))
+    assert len(app.get('download_button')) >= 3
+    holder = app.session_state['overview_export_deferred'][1]
+    assert holder.report is None
+    workbook = load_workbook(io.BytesIO(holder.data('Excel')))
     assert {'activity_summary', 'basic_demand', 'current_budget_settings', 'google_search_shares', 'effective_economics'} <= set(workbook.sheetnames)
     app.radio(key='overview_type_google').set_value('全部').run()
     assert not app.exception and app.session_state['view'] == view
