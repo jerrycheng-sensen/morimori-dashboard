@@ -80,13 +80,18 @@ def render_platform_switch():
     import streamlit as st
     choice=st.session_state.get('region_platform','雙平台')
     def select(label):st.session_state.region_platform=label
-    with st.container(key='region_platform_cards'):
+    # Put branding inside the native click target; never add a second logo card.
+    styles=[]
+    for key,logos in [('combined',('meta','google')),('meta',('meta',)),('google',('google',))]:
+        urls=','.join('url("'+logo_data(p)+'")' for p in logos)
+        positions='left center,right center' if key=='combined' else 'center'
+        styles.append('.st-key-region_platform_'+key+' button::before{background-image:'+urls+';background-position:'+positions+';width:'+('56px' if key=='combined' else '26px')+';}')
+    st.html('<style>'+''.join(styles)+'</style>')
+    with st.container(key='region_platform_tabs'):
         for col,label,key in zip(st.columns(3),PLATFORMS,('combined','meta','google')):
-            with col, st.container(key='region_switch_'+key+('_selected' if label==choice else '')):
-                logos=('meta','google') if key=='combined' else (key,)
-                st.html('<div class="mori-platform-identity">'+''.join('<img src="'+logo_data(p)+'" alt="'+('Meta' if p=='meta' else 'Google Ads')+'"/>' for p in logos)+'</div>')
-                st.button(label,key='region_platform_'+key,on_click=select,args=(label,),width='stretch',
-                    type='primary' if label==choice else 'secondary')
+            with col:
+                st.button('Google Ads' if label=='Google' else label,key='region_platform_'+key,
+                    on_click=select,args=(label,),width='stretch',type='primary' if label==choice else 'secondary')
     return choice
 
 
@@ -106,7 +111,7 @@ def board_html(rows, choice, currency):
             cities.append('<article class="mori-atlas-city"><header><div><h4>'+escape(r['region'])+'</h4>'+('<small>'+status+'</small>' if status else '')+'</div><div class="mori-atlas-cpa"><small>CPA</small><strong>'+whole_cash(r['cpa'])+'</strong></div></header><div class="mori-atlas-measures">'
                 +_metric('廣告花費',money_html(r['spend'],platform),r['spend_share'])
                 +_metric('訂位組數',whole(r['bookings'])+('<em> 組</em>' if r['bookings'] is not None else ''),r['booking_share'])+'</div></article>')
-        sections.append('<section class="mori-atlas-zone'+(' mori-atlas-other' if zone=='全門店與其他' else '')+'"><header class="mori-atlas-zone-heading"><h3>'+zone+'</h3><span>'+('獨立認列' if zone=='全門店與其他' else '區域概覽')+'</span></header>'+summary+'<div class="mori-atlas-cities">'+''.join(cities)+'</div></section>')
+        sections.append('<section class="mori-atlas-zone'+(' mori-atlas-other' if zone=='全門店與其他' else '')+'"><div class="mori-atlas-overview"><header class="mori-atlas-zone-heading"><h3>'+zone+'</h3><span>'+('獨立認列' if zone=='全門店與其他' else '區域合計')+'</span></header>'+summary+'</div>'+('<div class="mori-atlas-detail-label">縣市明細</div>' if zone!='全門店與其他' else '')+'<div class="mori-atlas-cities">'+''.join(cities)+'</div></section>')
     currency_label='' if currency=='TWD' else ' '+currency
     return '<div class="mori-region-board mori-atlas" aria-label="'+escape(choice+currency_label+' 地區成效')+'">'+''.join(sections)+'</div>'
 
@@ -116,7 +121,7 @@ def board_svg(rows, choice, currency, title='', period=()):
     groups=zone_groups(rows)
     main=[(z,p) for z,p in groups if z!='全門店與其他']
     other=next((p for z,p in groups if z=='全門店與其他'),[])
-    main_height=220+max((len(p) for z,p in main),default=0)*164
+    main_height=252+max((len(p) for z,p in main),default=0)*164
     extra_height=95+len(other)*90 if other else 0
     height=180+main_height+extra_height+65
     text=lambda x,y,value,size=20,color='#17421E':f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}">{escape(str(value))}</text>'
@@ -128,10 +133,11 @@ def board_svg(rows, choice, currency, title='', period=()):
     for i,(zone,parts) in enumerate(main):
         x=40+i*460; y=145; total=zone_total(parts)
         body += [f'<rect x="{x}" y="{y}" width="438" height="{main_height}" rx="20" fill="#ffffff" stroke="#dce5de"/>',
-            text(x+24,y+42,zone,28),text(x+24,y+82,'區域投入',16,'#526a60'),text(x+24,y+116,money_text(total['spend'],platform),25),text(x+24,y+148,'花費占比 '+percent(total['spend_share']),17,'#526a60'),
+            f'<rect x="{x+1}" y="{y+1}" width="436" height="212" rx="20" fill="#eaf2e9"/>',
+            text(x+24,y+42,zone,28),text(x+305,y+40,'區域合計',16),text(x+24,y+235,'縣市明細',16,'#526a60'),text(x+24,y+82,'區域投入',16,'#526a60'),text(x+24,y+116,money_text(total['spend'],platform),25),text(x+24,y+148,'花費占比 '+percent(total['spend_share']),17,'#526a60'),
             text(x+24,y+185,'訂位 '+whole(total['bookings'])+' 組 · 占比 '+percent(total['booking_share']),17),text(x+285,y+185,'CPA '+whole_cash(total['cpa']),17)]
         for k,r in enumerate(parts):
-            cy=y+218+k*164
+            cy=y+250+k*164
             body += [f'<path d="M{x+24} {cy}h390" stroke="#e5ebe5"/>',text(x+24,cy+35,r['region'],23),text(x+295,cy+35,'CPA '+whole_cash(r['cpa']),18),
                 text(x+24,cy+70,money_text(r['spend'],platform),22),text(x+236,cy+70,whole(r['bookings'])+(' 組' if r['bookings'] is not None else ''),22),
                 text(x+24,cy+100,'花費占比 '+percent(r['spend_share']),16,'#526a60'),text(x+236,cy+100,'訂位占比 '+percent(r['booking_share']),16,'#526a60')]

@@ -304,19 +304,20 @@ body [role="tooltip"],body [role="listbox"],body [role="option"],body [data-base
 
 
 /* Geographic overview: platform identities and three distinct regional panels. */
-.st-key-region_platform_cards [class*="st-key-region_switch_"]{padding:16px 20px;border:1px solid #dce5de;border-radius:18px;background:#fff;transition:border-color .15s ease,box-shadow .15s ease}
-.st-key-region_platform_cards [class*="_selected"]{border:2px solid #17421E;box-shadow:0 5px 18px #17421e0b}
-.mori-platform-identity{display:flex;justify-content:center;gap:24px;align-items:center;height:84px}
-.mori-platform-identity img{width:68px;height:68px;object-fit:contain}
-.st-key-region_platform_cards button{min-height:48px!important;background:#f3f6f2!important;color:#17421E!important;border:0!important;border-radius:10px!important;font-size:20px!important}
-.st-key-region_platform_cards [class*="_selected"] button{background:#17421E!important;color:white!important}
-.st-key-region_platform_cards button:focus-visible{outline:3px solid #bca171!important;outline-offset:3px}
+.st-key-region_platform_tabs{max-width:680px;margin:4px 0 18px;background:#e7ede6;border:1px solid #dce5de;border-radius:16px;padding:5px}
+.st-key-region_platform_tabs [data-testid="stHorizontalBlock"]{gap:4px!important;flex-direction:row!important;flex-wrap:nowrap!important}
+.st-key-region_platform_tabs [data-testid="stColumn"]{min-width:0!important;flex:1 1 0!important}
+.st-key-region_platform_tabs button{min-height:56px!important;padding:10px 16px!important;background:transparent!important;border:0!important;border-radius:11px!important;color:#526a60!important;gap:10px!important}
+.st-key-region_platform_tabs button p{font-size:18px!important;font-weight:600!important}
+.st-key-region_platform_tabs button::before{content:"";display:block;flex-shrink:0;height:28px;background-size:26px 26px;background-repeat:no-repeat}
+.st-key-region_platform_tabs button[kind="primary"],.st-key-region_platform_tabs button[data-testid="stBaseButton-primary"]{background:white!important;color:#17421E!important;box-shadow:0 3px 10px #17421e14,inset 0 -3px 0 #17421E!important}
+.st-key-region_platform_tabs button:focus-visible{outline:3px solid #bca171!important;outline-offset:2px}
 .mori-atlas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start;font-family:"Microsoft JhengHei",sans-serif;color:#17421E;font-variant-numeric:tabular-nums}
 .mori-atlas-zone{min-width:0;border:1px solid #dce5de;border-radius:22px;background:#fff;overflow:hidden}
 .mori-atlas-zone-heading{display:flex;justify-content:space-between;align-items:center;padding:24px 24px 16px;gap:12px}
 .mori-atlas-zone-heading h3{font-size:30px!important;font-weight:700!important;line-height:1.2!important;margin:0!important;padding:0!important}
-.mori-atlas-zone-heading>span{font-size:16px;color:#637469}
-.mori-atlas-summary{margin:0 24px;padding:18px 0 24px;display:grid;grid-template-columns:1.35fr 1fr .8fr;gap:14px;border-bottom:1px solid #dce5de}
+.mori-atlas-zone-heading>span{font-size:16px;color:#17421E;border:1px solid #c6d8c5;background:#ffffff80;border-radius:99px;padding:5px 11px;white-space:nowrap}
+.mori-atlas-summary{margin:0 24px;padding:12px 0 24px;display:grid;grid-template-columns:1.35fr 1fr .8fr;gap:14px;border-bottom:0}
 .mori-atlas-summary>div{display:flex;flex-direction:column;gap:8px;min-width:0}
 .mori-atlas-summary small{font-size:16px;color:#637469}.mori-atlas-summary strong{font-size:22px;white-space:nowrap;letter-spacing:-.4px}.mori-atlas-summary span{font-size:16px;color:#637469}
 .mori-atlas-summary .mori-money-fraction{font-size:14px}
@@ -330,3 +331,8 @@ body [role="tooltip"],body [role="listbox"],body [role="option"],body [data-base
 .mori-atlas-other{grid-column:1/-1}.mori-atlas-other .mori-atlas-summary{display:none}.mori-atlas-other .mori-atlas-cities{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:24px}.mori-atlas-other .mori-atlas-city+.mori-atlas-city{border:0}
 @media(max-width:1100px){.mori-atlas{grid-template-columns:repeat(2,minmax(0,1fr))}.mori-atlas-zone:nth-child(3){grid-column:1/-1}.mori-atlas-zone:nth-child(3) .mori-atlas-cities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.mori-atlas-zone:nth-child(3) .mori-atlas-city+.mori-atlas-city{border:0}}
 @media(max-width:700px){.mori-atlas{grid-template-columns:minmax(0,1fr);gap:20px}.mori-atlas-zone:nth-child(3) .mori-atlas-cities{display:block}.mori-atlas-zone:nth-child(3) .mori-atlas-city+.mori-atlas-city{border-top:1px solid #e9eee9}.mori-atlas-zone-heading{padding:22px 20px 12px}.mori-atlas-summary{margin:0 20px}.mori-atlas-cities{padding:0 20px}.mori-atlas-measures{gap:16px}.mori-atlas-other .mori-atlas-cities{display:block}.mori-platform-identity{height:68px;gap:12px}.mori-platform-identity img{height:48px;width:48px}}
+
+.mori-atlas-overview{background:#eaf2e9;border-bottom:1px solid #cfddcd;box-shadow:inset 4px 0 0 #17421E}
+.mori-atlas-detail-label{padding:19px 24px 0;color:#637469;font-size:16px;font-weight:600;letter-spacing:.08em}
+.mori-atlas-other .mori-atlas-overview{background:#f3f6f2;box-shadow:none}
+@media(max-width:500px){.st-key-region_platform_tabs button{padding:9px 6px!important;gap:6px!important}.st-key-region_platform_tabs button p{font-size:16px!important}.st-key-region_platform_tabs button::before{transform:scale(.8);transform-origin:center}.mori-atlas-detail-label{padding-left:20px}}
