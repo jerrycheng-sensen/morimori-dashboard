@@ -215,6 +215,11 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
         +escape(status)+' · 更新 '+escape(updated)+'</span></div>')
     if incomplete:
         st.error('部分帳號尚未完整讀取，整體投入暫不顯示。已成功的平台仍可查看。')
+    if st.session_state.get('overview_report_mode') == '地區成效':
+        from mori.region_reports import render_regions
+        missing_platforms = {account_by_key[k]['platform'] for k in relevant-loaded}
+        render_regions(shown, settings, selected, view['period'], view, missing_platforms)
+        return
     # No cross-currency totals, including allocation and daily averages.
     for currency, values in shown.groupby('currency'):
         if shown.currency.nunique()>1:

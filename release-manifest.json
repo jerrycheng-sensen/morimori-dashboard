@@ -137,6 +137,9 @@
     "mori/category_presenter.py",
     "assets/benchmarks.css",
     "tests/test_giveaway_metrics.py",
-    "tools/check_runner.py"
+    "tools/check_runner.py",
+    "mori/region_reports.py",
+    "tests/test_region_reports.py",
+    "REGION_PERFORMANCE.md"
   ]
 }
