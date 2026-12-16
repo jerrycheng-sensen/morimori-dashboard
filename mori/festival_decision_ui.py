@@ -1,0 +1,183 @@
+"""The actual dashboard decision page, derived points rather than budget inputs."""
+import copy
+from datetime import date, datetime
+from decimal import Decimal
+import hashlib
+import json
+import uuid
+import pandas as pd
+import streamlit as st
+from mori.core import TAIPEI,AppError
+from mori.design_system import insight_card,section_heading
+from mori.money_display import money_text,styled_money_frame
+from mori.overview_presenter import whole,whole_cash
+from mori.chart_exports import render_chart
+from mori.report_exports import bundle,render_direct_downloads
+from mori.investment_model import two_month_window,json_safe
+from mori.festival_decision import analyze,planning_config,LABELS,STREAMS,FINANCE_SCOPE,VERSION as MODEL_VERSION
+
+
+@st.cache_data(show_spinner=False,max_entries=12)
+def calculate(projects,through,days,cfg,expected,sources,algorithm_version=MODEL_VERSION):
+    return analyze(projects,through,days,cfg,expected,sources)
+
+
+def controls(settings,persist):
+    from mori.festival_decision import settings_config
+    cfg=settings_config(settings)
+    with st.popover('規劃假設',icon=':material/tune:',width='content'):
+        with st.form('festival_planning_economics'):
+            ticket=st.number_input('每人客單價',min_value=1.,value=float(cfg['ticket']),step=50.)
+            party=st.number_input('每組人數',min_value=.1,value=float(cfg['party_size']),step=.1)
+            cancel=st.number_input('取消率 %',min_value=0.,max_value=100.,value=float(cfg['cancel_rate'])*100)
+            margin=st.number_input('費用後淨利率基準 %',min_value=0.,max_value=100.,value=float(cfg['margin'])*100)
+            target=st.number_input('邊際 CPA 管理門檻',min_value=1.,value=float(cfg['reference_cpa']))
+            st.caption('依財務確認，單檔公司支出至 200 萬元先沿用固定淨利率；已包含廣告費，不重複扣除。200 萬是財務假設範圍，不是推薦預算。門店承接能力暫不設限制。')
+            fee=st.number_input('Meta 服務費 %',min_value=0.,max_value=100.,value=float(cfg['meta_fee'])*100)
+            google=st.number_input('Google 服務費 %',min_value=0.,max_value=100.,value=float(cfg['google_fee'])*100)
+            vat=st.number_input('廣告稅率 %',min_value=0.,max_value=100.,value=float(cfg['vat'])*100)
+            if st.form_submit_button('儲存規劃假設',width='stretch'):
+                new=planning_config({**cfg,'ticket':ticket,'party_size':party,'cancel_rate':cancel/100,'margin':margin/100,
+                    'reference_cpa':target,'meta_fee':fee/100,'google_fee':google/100,'vat':vat/100})
+                updated=copy.deepcopy(settings);updated.setdefault('festival_model',{})['planning_economics']=new
+                persist(updated,notice='規劃假設已儲存。',keep_budget_view=True)
+    return cfg
+
+
+def scope_label(p):
+    return '模型外推' if p.get('extrapolated') else '歷史強度範圍內'
+
+
+def card_point(label,p,note,focus=False):
+    detail=note
+    if p:
+        detail+='｜訂位 '+whole(p['bookings'])+' 組 · 平均 CPA '+whole_cash(p['average_cpa'])+' · 利潤估值 '+money_text(p['profit_estimate'],'meta')
+    tag=scope_label(p) if p else '資料待校準'
+    if p and p.get('at_boundary'):
+        tag='目前範圍內最高';detail+='；尚未辨識真正最高點。'
+    st.markdown(insight_card(label,round(p['budget']) if p else None,detail,focus=focus,
+        empty='尚未辨識',tag=tag,platform='meta'),unsafe_allow_html=True)
+
+
+def export_report(answer,cfg,begin,end,project_ids):
+    def row(p):
+        return {k:p.get(k) for k in ('budget','bookings','average_cpa','marginal_cpa','revenue','profit_estimate','extrapolated','decision','additional_cash','additional_profit_estimate')}
+    decisions=[{'decision':label,**row(answer[key])} for key,label in [('efficiency','效率甜蜜點'),('profit','獲利甜蜜點'),('ceiling','建議加碼上限')] if answer.get(key)]
+    allocations=[{'decision':label,'stream':k,**values} for key,label in [('efficiency','效率甜蜜點'),('profit','獲利甜蜜點'),('ceiling','建議加碼上限')] if answer.get(key) for k,values in answer[key]['allocations'].items()]
+    return bundle({'kind':'festival_two_block_decision','since':str(begin),'until':str(end),'training_project_ids':project_ids,
+        'assumptions':{k:cfg[k] for k in ('ticket','party_size','cancel_rate','margin','reference_cpa','meta_fee','google_fee','vat')},
+        'finance_scope':FINANCE_SCOPE,'profit_basis':'營收 × 費用後淨利率；不再扣廣告費，非因果新增利潤'},
+        {'decisions':decisions,'allocation':allocations,'curve':[row(p) for p in answer.get('curve',[])],
+         'scenarios':[row(p) for p in answer.get('scenarios',[])],'capacity':answer.get('capacities',[])})
+
+
+def saved_plans(store,answer,cfg,begin,end,projects,snapshot,settings):
+    if store is None:return
+    choices={label:key for label,key in [('效率甜蜜點','efficiency'),('獲利甜蜜點','profit'),('建議加碼上限','ceiling')] if answer.get(key)}
+    with st.expander('保存規劃與歷史驗證',key='festival_plans_panel',on_change='rerun') as panel:
+        if not panel.open:return
+        from mori.festival_plans import make_record,save_record,reconcile
+        target=st.selectbox('對應檔期（選定後可於結案自動對帳）',['',*[p['id'] for p in settings.get('project_groups',[]) if p.get('category')=='檔期' or p['id'] in {x['id'] for x in projects}]],
+            format_func=lambda k:'尚未指定；先保存預測' if not k else next(p['name'] for p in settings['project_groups'] if p['id']==k),key='festival_plan_target')
+        if choices:
+            label=st.selectbox('本次規劃採用',list(choices),key='festival_plan_choice')
+            if st.button('保存本次預測',key='festival_save_plan',width='content'):
+                record=make_record(answer[choices[label]],label,cfg,begin,end,[p['id'] for p in projects],snapshot.get('updated_at'),target)
+                try:save_record(store,record);st.success('已保存當時預測與假設；不會覆寫為事後實績。')
+                except AppError as exc:st.error(str(exc))
+        try:records,_=store.read('festival-plans.json',{'records':[]})
+        except AppError as exc:st.warning(str(exc));return
+        rows=[reconcile(r,snapshot.get('projects',[]),snapshot.get('mature_through','')) for r in records.get('records',[])]
+        if rows:st.dataframe(pd.DataFrame(rows),hide_index=True,width='stretch')
+        else:st.caption('尚無保存的規劃。選擇對應檔期後，可核對同走期、已成熟且事件已核對的平台實績。')
+        st.caption('實績利潤欄依原規劃淨利率換算，非財務實際淨利。財務實際率另行校準；公司月淨利不直接當單一檔期獲利。')
+
+
+def render(settings,snapshot,selected,persist,store=None):
+    cfg=controls(settings,persist)
+    today=datetime.now(TAIPEI).date()
+    a,b=st.columns(2)
+    begin=a.date_input('下一檔廣告開始日期',value=today,key='festival_next_begin')
+    end=b.date_input('下一檔廣告結束日期',value=two_month_window(today)[1],key='festival_next_end')
+    if end<begin:st.error('結束日期須晚於或等於開始日期。');return
+    days=(end-begin).days+1
+    if days>365:st.error('目前模型支援最長 365 天規劃。');return
+    from mori.project_types import festival_groups
+    allowed={g['id'] for g in festival_groups(settings)}
+    projects=[p for p in snapshot.get('projects',[]) if p['id'] in allowed and (selected=='all' or p['id']==selected)]
+    accounts={a['key']:a for a in settings.get('accounts',[])}
+    expected={p['id']:tuple(sorted({accounts[plan['account_key']]['platform'] for plan in settings.get('projects',[]) if plan.get('group_id')==p['id'] and plan.get('account_key') in accounts})) for p in projects}
+    through=snapshot.get('mature_through',str(today))
+    st.caption(f'規劃 {begin:%Y/%m/%d} — {end:%Y/%m/%d} · {days} 天 · 納入 {len(projects)} 檔 · 成熟資料至 {through}')
+    st.caption('不預設投入金額，由需求承接與成長曲線搜尋三個決策點。金額皆為公司總支出。')
+    with st.spinner('正在分別學習需求承接與新客成長，搜尋配置與決策點…'):
+        answer=calculate(projects,through,days,cfg,expected,snapshot.get('capacities',{}).get(selected,{}))
+    used=sorted(set.intersection(*(set(m['project_ids']) for m in answer.get('models',{}).values()))) if answer.get('models') else []
+    st.caption('三個區塊共同通過校準：'+str(len(used))+' 檔；不足時不拼接其他模型或舊整體曲線。')
+    st.markdown(section_heading('下一檔，投多少最值得？','從歷史曲線找答案，非固定金額檔位比較。'),unsafe_allow_html=True)
+    cards=st.columns(3)
+    with cards[0]:card_point('效率甜蜜點',answer.get('efficiency'),'整體平均 CPA 最低的位置。')
+    with cards[1]:card_point('獲利甜蜜點',answer.get('profit'),'管理門檻內的最高利潤估值。',True)
+    with cards[2]:card_point('建議加碼上限',answer.get('ceiling'),'邊際 CPA 觸及 '+whole_cash(Decimal(cfg['reference_cpa']))+'。')
+    st.caption('利潤估值＝訂位 ×（1−取消率）× 每組人數 × 每人客單價 × 費用後淨利率；不重複扣廣告費。平台訂位可能重複歸因，非實際去重或因果新增獲利。')
+    if answer.get('status')!='estimated':st.info(answer.get('reason','資料尚未足以推估。'))
+    else:
+        if answer.get('coincident'):st.info('獲利甜蜜點與加碼上限重合。固定淨利率下，利潤估值隨訂位增加，不硬造不同金額。')
+        if answer.get('profit') and answer['profit'].get('at_boundary'):
+            st.info('獲利卡為目前試算範圍內最高值，尚未辨識全域最高點。200 萬是財務假設範圍，不是推薦投入或真正上限。')
+        if not answer.get('efficiency'):st.info(answer.get('efficiency_reason'))
+        if not answer.get('ceiling'):st.info(answer.get('ceiling_reason'))
+        if not answer.get('capacity_complete'):st.warning('需求量體尚未完整校準：目前答案依歷史成效曲線估計，100% 承接所需預算仍待來源補齊。')
+        for warning in answer.get('warnings',[]):st.warning(warning)
+        st.markdown('### 曲線求得的預算方案')
+        rows=[]
+        for p in answer['scenarios']:
+            rows.append({'方案':p.get('decision','曲線參考'),'公司總支出':round(p['budget']), '預估訂位':round(p['bookings']),
+                '平均 CPA':round(p['average_cpa'],2),'邊際 CPA':round(p['marginal_cpa'],2) if p['marginal_cpa'] is not None else None,
+                '利潤估值':round(p['profit_estimate']),'比前方案多投':round(p['additional_cash']) if p['additional_cash'] is not None else None,
+                '比前方案增加利潤估值':round(p['additional_profit_estimate']) if p['additional_profit_estimate'] is not None else None,'範圍':scope_label(p)})
+        st.dataframe(styled_money_frame(pd.DataFrame(rows),{'公司總支出','平均 CPA','邊際 CPA','利潤估值','比前方案多投','比前方案增加利潤估值'}),hide_index=True,width='stretch')
+        options={label:key for label,key in [('效率甜蜜點','efficiency'),('獲利甜蜜點','profit'),('建議加碼上限','ceiling')] if answer.get(key)}
+        if options:
+            label=st.radio('查看方案配置',list(options),horizontal=True,key='festival_allocation_choice')
+            point=answer[options[label]]
+            st.markdown('### '+label+' · '+money_text(point['budget'],'meta'))
+            st.dataframe(pd.DataFrame([{'預算區塊':'需求承接' if k!='growth' else '新客成長','項目':LABELS[k],
+                '公司支出':money_text(v['cash'],'meta'),'預估訂位':whole(v['bookings'])} for k,v in point['allocations'].items()]),hide_index=True,width='stretch')
+        chart_rows=[{'總預算':p['budget'],'利潤估值':p['profit_estimate'],'範圍':scope_label(p)} for p in answer['curve']]
+        base={'font':'Microsoft JhengHei','view':{'stroke':None},'axis':{'labelFontSize':16,'titleFontSize':17}}
+        def markers(field):
+            groups={}
+            for k,name in [('efficiency','效率甜蜜點'),('profit','獲利甜蜜點'),('ceiling','建議加碼上限')]:
+                if not answer.get(k):continue
+                p=answer[k];key=round(p['budget'])
+                if key in groups:groups[key]['決策點']+='／'+name
+                else:groups[key]={'總預算':p['budget'],field:p[field],'決策點':name}
+            return list(groups.values())
+        st.markdown('### 預算與利潤估值')
+        render_chart(spec={'height':300,'layer':[
+            {'data':{'values':chart_rows},'mark':{'type':'line','color':'#17421E','strokeWidth':3},'encoding':{'x':{'field':'總預算','type':'quantitative','axis':{'format':'$,.0f'}},'y':{'field':'利潤估值','type':'quantitative','axis':{'format':'$,.0f'}},'strokeDash':{'field':'範圍','scale':{'domain':['歷史強度範圍內','模型外推'],'range':[[1,0],[5,4]]}}}},
+            {'data':{'values':markers('profit_estimate')},'mark':{'type':'text','dy':-12,'fontSize':16,'color':'#17421E'},'encoding':{'x':{'field':'總預算','type':'quantitative'},'y':{'field':'profit_estimate','type':'quantitative'},'text':{'field':'決策點'}}}], 'config':base},width='stretch')
+        st.markdown('### 平均成本與再加碼成本')
+        cr=[{'總預算':p['budget'],'CPA':p[field],'指標':label,'範圍':scope_label(p)} for p in answer['curve'] for field,label in [('average_cpa','平均 CPA'),('marginal_cpa','邊際 CPA')] if p[field] is not None]
+        render_chart(spec={'height':320,'layer':[
+            {'data':{'values':cr},'mark':{'type':'line','strokeWidth':2.5,'clip':True},'encoding':{'x':{'field':'總預算','type':'quantitative','axis':{'format':'$,.0f'}},'y':{'field':'CPA','type':'quantitative','scale':{'domain':[0,float(cfg['reference_cpa'])*1.5]}},'color':{'field':'指標','scale':{'range':['#a48652','#17421E']}},'strokeDash':{'field':'範圍','scale':{'domain':['歷史強度範圍內','模型外推'],'range':[[1,0],[5,4]]}}}},
+            {'data':{'values':[{'門檻':float(cfg['reference_cpa'])}]},'mark':{'type':'rule','strokeDash':[4,4],'color':'#9f604c'},'encoding':{'y':{'field':'門檻','type':'quantitative'}}},
+            {'data':{'values':markers('average_cpa')},'mark':{'type':'text','dy':-12,'fontSize':16},'encoding':{'x':{'field':'總預算','type':'quantitative'},'y':{'field':'average_cpa','type':'quantitative'},'text':{'field':'決策點'}}}], 'config':base},width='stretch')
+        st.caption('CPA 圖聚焦管理門檻附近；完整曲線數值保留於報表下載。')
+        source=hashlib.sha256(json.dumps([MODEL_VERSION,snapshot.get('updated_at'),selected,str(begin),str(end),cfg],sort_keys=True).encode()).hexdigest()
+        render_direct_downloads(lambda:export_report(answer,cfg,begin,end,used),source,key='festival_decision_export')
+    with st.expander('需求承接量體與三條曲線的資料狀態'):
+        for c in answer.get('capacities',[]):
+            st.markdown('**'+LABELS[c['stream']]+'**')
+            if c['status']=='estimated':st.write('100% 情境估計支出：'+money_text(c['lower_cash'],'meta')+' — '+money_text(c['upper_cash'],'meta'))
+            else:st.caption(c.get('reason') or '量體來源尚未完整取得。')
+            st.caption(c['basis'])
+            if c.get('coverage_reason'):st.caption(c['coverage_reason'])
+        for key,m in answer.get('models',{}).items():
+            st.markdown('**'+LABELS[key]+'**')
+            st.caption('可用檔期 '+str(len(m['project_ids']))+' 檔 · '+m['fit'].get('status','missing')+' · '+m['fit'].get('reason',''))
+            for d in m['diagnostics']:st.caption(d['name']+'：'+d.get('reason',''))
+        st.caption('新客開發是排除具名再行銷轉換及品牌搜尋後的其餘投放，含上層廣告；不表示每位訂位者均為已核實新客。三條曲線為歷史觀察情境，未控制未來促銷、競價、季節變化或識別跨渠道因果助攻。')
+    saved_plans(store,answer,cfg,begin,end,[p for p in projects if p['id'] in used],snapshot,settings)
+    return answer

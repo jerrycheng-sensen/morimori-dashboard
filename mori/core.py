@@ -130,6 +130,7 @@ def validate_settings(data):
     validate_timelines(data)
     from mori.investment_model import config as investment_config
     investment_config(model.get('economics'))
+    if 'planning_economics' in model:investment_config(model['planning_economics'])
     from mori.invoices import validate_invoices
     validate_invoices(data)
     from mori.overview_finance import validate_finance_configs

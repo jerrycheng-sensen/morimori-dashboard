@@ -5,7 +5,7 @@ capacity is conditional on historical delivery frequency, CTR and CPC, not a
 promise that every available impression can be profitably bought.
 """
 import json
-from datetime import date,timedelta
+from datetime import date,datetime,timedelta
 from decimal import Decimal
 
 from mori.core import AppError,TAIPEI
@@ -120,6 +120,7 @@ def meta_source(provider,account,selected,start,end):
     if not isinstance(currency,str) or not currency.strip(): raise AppError('Meta 量體來源未確認帳號幣別。')
     return {'status':'ready','currency':currency,'audience_lower':str(lower),'audience_upper':str(upper),
             'frequency_per_day':str(impressions/reach/7),'cpm':str(spend/impressions*1000),
+            'calibration_reach':str(reach),'audience_measured_at':datetime.now(TAIPEI).isoformat(),
             'since':str(since),'until':str(until),'ids':selected,'measured_days':7,
             'basis':'目前月活躍再行銷母體 × 歷史較佳七日的每日頻次 × CPM；固定目前母體，不將每月人數相加。'}
 

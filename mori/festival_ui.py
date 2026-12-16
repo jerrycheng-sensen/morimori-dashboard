@@ -27,7 +27,7 @@ def model_settings(settings,persist,scope,snapshot,factory):
     config=settings.get('festival_model',{})
     with st.popover('自動認列來源',icon=':material/hub:',width='stretch'):
         st.markdown('**由命名與既有歸案自動辨識，不需逐一勾選。**')
-        st.write('Meta：活動名稱含「再行銷」，再用專案已歸案的廣告組合 ID／名稱對應。Google：從專案搜尋活動核對實際品牌關鍵字。')
+        st.write('Meta：活動或組合名稱含「再行銷」，再用專案已歸案的廣告組合 ID／名稱對應。Google：從專案搜尋活動核對實際品牌關鍵字。')
         sources=snapshot.get('automatic_sources',{}).get(scope,{})
         for platform,label in [('meta','Meta 再行銷'),('google','Google 品牌搜尋（獨立參考）')]:
             source=sources.get(platform,{})
@@ -134,7 +134,11 @@ def _reference(snapshot,models,selected,days):
 def render_festival_model(settings,store,factory,persist):
     st.html(stylesheet())
     with st.container(key='festival_workspace'):
-        st.markdown(page_header('檔期投放決策','核對雙平台實績，推估預算上限與 CPA 甜蜜點；依各檔實際規劃期間計算。','MORI / CAMPAIGN INTELLIGENCE'),unsafe_allow_html=True)
+        st.markdown(page_header('檔期投放決策','以需求承接與新客成長，尋找效率甜蜜點、獲利甜蜜點與加碼上限。','MORI / CAMPAIGN INTELLIGENCE'),unsafe_allow_html=True)
+        model_type=st.radio('模型類型',['檔期廣告','新店開幕','特殊專案'],horizontal=True,key='investment_model_type')
+        if model_type!='檔期廣告':
+            st.info(model_type+' 的獨立模型尚未啟用；不會混用檔期廣告資料或預算答案。')
+            return
         try:
             groups=festival_groups(settings);signature=source_signature(settings)
         except AppError as exc:
@@ -176,12 +180,13 @@ def render_festival_model(settings,store,factory,persist):
         with st.expander('Google 預約類別與資料對帳',expanded=False):
             booking_settings(settings,persist,full_projects)
         from mori.investment_ui import render_investment_decision
-        render_investment_decision(settings,snapshot,selected,persist)
+        render_investment_decision(settings,snapshot,selected,persist,store)
         if not projects:
             st.info('尚無 Meta 歷史曲線；雙平台投資判斷以以上來源狀態為準。')
             return
         if selected!='all' and selected not in {p['id'] for p in projects}: selected='all'
-        with st.expander('歷史 CPA、舊模型曲線與資料核對',expanded=False):
+        with st.expander('歷史 CPA、舊模型曲線與資料核對',expanded=False,key='festival_legacy_details',on_change='rerun') as legacy_panel:
+            if not legacy_panel.open:return
             st.caption('以下為歷史實績與舊版直接歸因曲線；最低平均 CPA 不代表新增利潤最高，投資決策請看上方。')
             models=snapshot.get('models') or build_models(projects,snapshot.get('mature_through','9999-12-31'))
             reference,fit,result=_reference(snapshot,models,selected,days)
