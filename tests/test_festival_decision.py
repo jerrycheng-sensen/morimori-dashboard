@@ -137,10 +137,11 @@ with patch('mori.festival_decision_ui.calculate',return_value=st.session_state.a
     app.session_state['answer']=answer;app.run()
     assert not app.exception
     text=' '.join(m.value for m in app.markdown)
-    assert all(label in text for label in ('效率甜蜜點','獲利甜蜜點','建議加碼上限'))
+    assert all(label in text for label in ('效率甜蜜點','建議加碼上限'))
+    assert '獲利甜蜜點' not in text
     assert '一檔最高可投入預算' not in text
     assert app.radio(key='festival_allocation_choice')
-    app.radio(key='festival_allocation_choice').set_value('獲利甜蜜點').run()
+    app.radio(key='festival_allocation_choice').set_value('建議加碼上限').run()
     assert not app.exception and len(app.get('download_button'))>=3
     holder=app.session_state['festival_decision_export_deferred'][1]
     assert holder.report is None
@@ -199,3 +200,68 @@ def test_disjoint_eligible_flights_are_not_spliced_into_a_typical_festival(monke
     answer=analyze([project()],'2026-06-02',60)
     assert answer['status']=='missing' and '共同' in answer['reason']
     assert answer['efficiency'] is None and answer['curve']==[]
+
+
+def test_efficiency_not_rejected_by_unsupported_near_zero_extrapolation():
+    from mori.festival_decision import decision_items
+    f=fits();f['meta_retention']={**f['meta_retention'],'slope':.5,'amplitudes':{'all':1.}}
+    old_edge=Frontier(f,60).point(.006,planning_config())
+    answer=solve_frontier(f,60)
+    assert answer['efficiency_status']=='internal_minimum'
+    assert answer['efficiency'] is not None and answer['efficiency']['budget']>1000
+    assert old_edge['average_cpa']<answer['efficiency']['average_cpa']
+    assert not answer['efficiency']['extrapolated']
+    for key,allocation in answer['efficiency']['allocations'].items():
+        daily=allocation['cash']/60
+        assert f[key]['ranges']['all'][0]-1e-5<=daily<=f[key]['ranges']['all'][1]+1e-5
+    assert all(key!='profit' for key,label,p in decision_items(answer))
+    assert all('獲利甜蜜點' not in p.get('decision','') for p in answer['scenarios'])
+
+
+def test_boundary_reference_is_a_number_with_reason_not_missing_data():
+    f=fits(.8);answer=solve_frontier(f,60)
+    assert answer['efficiency'] is None
+    assert answer['efficiency_status']=='lower_boundary'
+    assert answer['efficiency_reference']['budget']==pytest.approx(30*60)
+    assert answer['efficiency_reference']['average_cpa']>0
+    assert '最低投放強度端' in answer['efficiency_reason']
+    from mori.festival_decision import decision_items
+    assert decision_items(answer)[0][0]=='efficiency_reference'
+
+
+def test_observed_week_reference_uses_complete_calendar_weeks_and_cash_once():
+    from mori.festival_decision import best_observed_week
+    p=project();rows=[]
+    for i in range(10):rows.append({'date':str(date(2026,6,1)+timedelta(days=i)),'spend':'100','bookings':'10' if i<7 else '1000'})
+    p.update(ad_end='2026-06-10',read_through='2026-06-10')
+    p['components']=[{'platform':'meta','bookings_valid':True,'rows':rows}]
+    result=best_observed_week([p],'2026-06-10',60)
+    assert result['since']=='2026-06-01' and result['until']=='2026-06-07'
+    assert result['bookings']==70 and result['cash']==pytest.approx(700*1.0815)
+    assert result['equivalent_budget']==pytest.approx(6000*1.0815)
+
+
+def test_boundary_ui_shows_reference_and_no_duplicate_profit_card():
+    from streamlit.testing.v1 import AppTest
+    answer=solve_frontier(fits(.8),60)
+    answer.update(capacity_complete=False,models={},capacities=[])
+    app=AppTest.from_string('''
+import streamlit as st
+from unittest.mock import patch
+from mori.festival_decision_ui import render
+settings={'accounts':[],'projects':[],'project_groups':[{'id':'a','name':'檔期','category':'檔期'}]}
+with patch('mori.festival_decision_ui.calculate',return_value=st.session_state.answer):
+    render(settings,{'projects':[],'mature_through':'2026-06-02','updated_at':'2026-06-05T00:00:00+08:00'},'all',lambda *a,**k:None)
+''',default_timeout=30)
+    app.session_state['answer']=answer
+    app.session_state['festival_allocation_choice']='獲利甜蜜點'  # upgrade from .85
+    app.run()
+    assert not app.exception
+    cards=[str(x.value) for x in app.markdown if 'data-money-label=' in str(x.value)]
+    assert len(cards)==2 and '效率參考' in cards[0] and '尚未辨識' not in cards[0]
+    assert '獲利甜蜜點' not in ' '.join(x.value for x in app.markdown)
+    assert app.session_state['festival_allocation_choice'] in ('歷史範圍效率參考','建議加碼上限')
+    holder=app.session_state['festival_decision_export_deferred'][1]
+    data=holder.data('CSV').decode('utf-8-sig')
+    assert '效率參考' in data and 'efficiency_diagnosis' in data
+    assert '獲利甜蜜點' not in data
