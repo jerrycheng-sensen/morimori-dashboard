@@ -11,8 +11,8 @@ def platform_brand(platform):
     name = 'Meta' if platform == 'meta' else 'Google Ads'
     filename = 'meta-logo.svg' if platform == 'meta' else 'google-ads-logo.svg'
     data = base64.b64encode((Path(__file__).resolve().parent.parent / 'assets' / filename).read_bytes()).decode()
-    return (f'<span class="mori-platform-brand"><img src="data:image/svg+xml;base64,{data}" '
-            f'alt="" width="38" height="38"><span>{name}</span></span>')
+    return (f'<span class="mori-budget-platform-brand"><img src="data:image/svg+xml;base64,{data}" '
+            f'alt="" width="38" height="38"><span class="mori-budget-platform-name">{name}</span></span>')
 
 
 def budget_progress(ratio, label='預算使用進度'):

@@ -336,3 +336,10 @@ body [role="tooltip"],body [role="listbox"],body [role="option"],body [data-base
 .mori-atlas-detail-label{padding:19px 24px 0;color:#637469;font-size:16px;font-weight:600;letter-spacing:.08em}
 .mori-atlas-other .mori-atlas-overview{background:#f3f6f2;box-shadow:none}
 @media(max-width:500px){.st-key-region_platform_tabs button{padding:9px 6px!important;gap:6px!important}.st-key-region_platform_tabs button p{font-size:16px!important}.st-key-region_platform_tabs button::before{transform:scale(.8);transform-origin:center}.mori-atlas-detail-label{padding-left:20px}}
+
+/* Budget wordmark is a full title, distinct from the overview's square icon. */
+.mori-budget-platform-brand{display:inline-flex;align-items:center;gap:12px;width:auto;height:auto;min-height:40px;flex:0 0 auto;line-height:1.35;font-size:23px;font-weight:750;color:#17421E;white-space:nowrap}
+.mori-budget-platform-brand img{display:block;flex:0 0 38px;width:38px;height:38px;object-fit:contain}
+.mori-budget-platform-brand .mori-budget-platform-name{display:block;white-space:nowrap;line-height:1.35}
+.mori-platform-heading{min-height:40px;row-gap:12px}
+@media(max-width:700px){.mori-budget-platform-brand{font-size:22px}}

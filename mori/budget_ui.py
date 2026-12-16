@@ -137,8 +137,6 @@ BUDGET_STYLES = """<style>
 .st-key-budget_summary_panel .mori-kpi-panel{padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;}
 .mori-summary-platform-label{border-top:1px solid #e0d8c9;padding-top:26px;margin-top:6px;color:#59665b;font-weight:700;font-size:17px;}
 .st-key-budget_summary_meta,.st-key-budget_summary_google{padding:22px!important;background:#f8f7f3!important;border:1px solid #dedbd4!important;border-radius:16px!important;}
-.mori-platform-brand{display:inline-flex;align-items:center;gap:13px;font-size:24px!important;font-weight:750;color:#17421E;line-height:1.4;}
-.mori-platform-brand img{object-fit:contain;flex-shrink:0;display:block;}
 .mori-budget-utilisation{margin:14px 0 8px;padding:18px 20px;border:1px solid #e4dfd4;border-radius:12px;background:#f6f4ee;}
 .mori-budget-utilisation-label{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;font-size:16px;color:#4d6050;}
 .mori-budget-utilisation strong{font-size:18px;color:#17421E;}
@@ -150,7 +148,7 @@ BUDGET_STYLES = """<style>
 .mori-budget-utilisation.over .mori-budget-track>div{background:#c34236;}
 .mori-budget-utilisation.pending{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#697467;}
 .mori-budget-utilisation.pending strong{font-size:15px;color:#697467;}
-@media(max-width:700px){.st-key-budget_summary_panel{padding:18px!important;}.st-key-budget_summary_meta,.st-key-budget_summary_google{padding:16px!important;}.mori-budget-utilisation{padding:14px;}.mori-platform-brand{font-size:22px!important;}}
+@media(max-width:700px){.st-key-budget_summary_panel{padding:18px!important;}.st-key-budget_summary_meta,.st-key-budget_summary_google{padding:16px!important;}.mori-budget-utilisation{padding:14px;}}
 
 
 .mori-history-badge{display:inline-flex;align-items:center;padding:8px 12px;border:1px solid #d8c49f;border-radius:9px;background:#f6eddc;color:#6d5428;font-size:14px;font-weight:700;line-height:1.5;}
