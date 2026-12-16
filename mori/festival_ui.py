@@ -134,7 +134,7 @@ def _reference(snapshot,models,selected,days):
 def render_festival_model(settings,store,factory,persist):
     st.html(stylesheet())
     with st.container(key='festival_workspace'):
-        st.markdown(page_header('檔期投放決策','以需求承接與新客成長，尋找效率甜蜜點、獲利甜蜜點與加碼上限。','MORI / CAMPAIGN INTELLIGENCE'),unsafe_allow_html=True)
+        st.markdown(page_header('檔期投放決策','分析需求承接與新客成長，提供效率判斷與加碼上限。','MORI / CAMPAIGN INTELLIGENCE'),unsafe_allow_html=True)
         model_type=st.radio('模型類型',['檔期廣告','新店開幕','特殊專案'],horizontal=True,key='investment_model_type')
         if model_type!='檔期廣告':
             st.info(model_type+' 的獨立模型尚未啟用；不會混用檔期廣告資料或預算答案。')

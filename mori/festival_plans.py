@@ -7,10 +7,11 @@ from mori.investment_model import factor,config,json_safe,unit_economics
 
 
 def make_record(point,label,cfg,begin,end,training_ids,source_at,target=''):
-    return json_safe({'id':uuid.uuid4().hex,'created_at':datetime.now(TAIPEI).isoformat(),'since':str(begin),'until':str(end),
+    from mori.festival_decision import VERSION
+    return json_safe({'model_version':VERSION,'id':uuid.uuid4().hex,'created_at':datetime.now(TAIPEI).isoformat(),'since':str(begin),'until':str(end),
         'target_id':target,'decision':label,'training_ids':list(training_ids),'source_at':source_at,
         'assumptions':{k:cfg[k] for k in ('ticket','party_size','cancel_rate','margin','reference_cpa','meta_fee','google_fee','vat')},
-        'forecast':{k:point.get(k) for k in ('budget','bookings','revenue','profit_estimate','average_cpa','marginal_cpa','extrapolated')}})
+        'forecast':{k:point.get(k) for k in ('budget','bookings','revenue','profit_estimate','average_cpa','marginal_cpa','extrapolated','efficiency_scope')}})
 
 
 def save_record(store,record):
