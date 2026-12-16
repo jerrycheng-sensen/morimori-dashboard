@@ -80,8 +80,10 @@ def baseline_kind(platform,row):
     name=str(row.get('campaign_name') or '')
     if platform=='meta':
         conversion=(row.get('campaign_objective') in ('OUTCOME_SALES','CONVERSIONS') or '轉換' in name)
-        return 'meta_retention' if '再行銷' in name and conversion else None
+        return 'meta_retention' if '再行銷' in (name+' '+str(row.get('adset_name') or '')) and conversion else None
     if platform=='google' and row.get('channel')=='SEARCH':
+        if row.get('brand_verified') is not None:return 'google_brand' if row['brand_verified'] is True else None
+        if any(w in name.casefold() for w in ('非品牌','nonbrand','non-brand','non brand')):return None
         return 'google_brand' if any(w in name.casefold() for w in ('品牌','森森','mori')) else None
     return None
 

@@ -40,6 +40,8 @@ render_festival_model(st.session_state.config,store,no_fetch,persist)
     assert not app.exception
     assert all(not e.proto.expanded for e in app.expander)
     app.selectbox(key='festival_reference').select('1').run()
+    app.session_state['festival_legacy_details']=True
+    app.run()
     app.radio(key='festival_curve').set_value('邊際 CPA').run()
     assert not app.exception and 'saved' not in app.session_state
     assert not any('成本' in e.label for e in app.number_input)

@@ -124,13 +124,13 @@ def automatic_scopes(settings,projects,catalogs):
             group_name=canonical_name(groups[p['id']]['name'])
             for unit in p.get('source_units',[]):
                 key=unit['account_key'];platform=unit['platform'];catalog=catalogs.get(key,{})
-                if platform=='meta' and '再行銷' in unit.get('campaign_name','') and str(unit.get('adset_id','')).isdigit():
+                if platform=='meta' and '再行銷' in (unit.get('campaign_name','')+' '+unit.get('adset_name','')) and str(unit.get('adset_id','')).isdigit():
                     found['meta'][key].add(str(unit['adset_id']))
                 if catalog.get('error'): continue
                 for row in catalog.get('rows',[]):
                     if platform=='meta':
                         belongs=str(row['id'])==unit.get('adset_id') or (group_name and group_name in canonical_name(row.get('name','')))
-                        if belongs and '再行銷' in row.get('campaign_name',''): found['meta'][key].add(str(row['id']))
+                        if belongs and '再行銷' in (row.get('campaign_name','')+' '+row.get('name','')): found['meta'][key].add(str(row['id']))
                     else:
                         belongs=str(row['id'])==unit.get('campaign_id')
                         name=row.get('name','').casefold()

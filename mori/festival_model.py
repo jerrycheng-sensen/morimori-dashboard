@@ -15,7 +15,7 @@ from mori.project_matching import verified_match, unit_identity
 from mori.festival_integrity import event_audit,bucket,model_segments,automatic_scopes,meta_projects
 
 SNAPSHOT_PATH = 'festival-model.json'
-VERSION = 8
+VERSION = 9
 
 
 def source_signature(settings):
@@ -39,7 +39,7 @@ def numeric(value):
     return result
 
 
-def collect_projects(settings, factory, now, platforms=None, reports=None):
+def collect_projects(settings, factory, now, platforms=None, reports=None, catalogs=None):
     """Read complete ad windows regardless of project/plan management status."""
     from mori.budget_ledger import balance
     from mori.investment_model import baseline_kind
@@ -98,7 +98,11 @@ def collect_projects(settings, factory, now, platforms=None, reports=None):
                 component['spend']+=cost;component['bookings']+=bookings
                 daily_component=component['days'].setdefault(str(row['date']),{'spend':Decimal(0),'bookings':Decimal(0)})
                 daily_component['spend']+=cost;daily_component['bookings']+=bookings
-                baseline=baseline_kind(account['platform'],row)
+                classification_row=row
+                if account['platform']=='google' and catalogs:
+                    entry=next((c for c in catalogs.get(account['key'],{}).get('rows',[]) if str(c['id'])==str(row.get('campaign_id'))),{})
+                    if isinstance(entry.get('brand_verified'),bool):classification_row={**row,'brand_verified':entry['brand_verified']}
+                baseline=baseline_kind(account['platform'],classification_row)
                 if baseline:
                     item=baseline_days.setdefault((account['platform'],baseline,str(row['date'])),{'spend':Decimal(0),'bookings':Decimal(0)})
                     item['spend']+=cost;item['bookings']+=bookings
@@ -151,7 +155,7 @@ def collect_projects(settings, factory, now, platforms=None, reports=None):
                        'last_paid_date':max((r['date'] for r in rows if numeric(r['spend'])>0),default=None),
                        'platform_windows':{platform:{'start':min(p['start'] for p in plans if accounts[p['account_key']]['platform']==platform),'end':max(p['end'] for p in plans if accounts[p['account_key']]['platform']==platform)} for platform in {accounts[p['account_key']]['platform'] for p in plans}},
                        'rows':rows,'audit':plan_audit,'event_audits':integrity,'bookings_valid':all(a['status']=='checked' for a in integrity),
-                       'source_units':list(source_units.values()),
+                       'source_units':list(source_units.values()),'category':'檔期',
                        'baseline_components':[{'platform':platform,'kind':kind,'rows':[{'date':day,'spend':str(v['spend']),'bookings':str(v['bookings'])} for (plat,k,day),v in sorted(baseline_days.items()) if plat==platform and k==kind]} for platform,kind in sorted({(plat,k) for plat,k,day in baseline_days})],
                        'components':[{**{k:v for k,v in c.items() if k not in ('days','spend','bookings')},'spend':str(c['spend']),'bookings':str(c['bookings']),
                            'rows':[{'date':day,'spend':str(v['spend']),'bookings':str(v['bookings'])} for day,v in sorted(c['days'].items())]} for c in components.values()]})
@@ -321,10 +325,12 @@ def refresh_snapshot(store, settings, factory, now=None, force=False):
         return previous
     try:
         reports={};source_warnings=[]
+        from mori.retention_capacity import collect_capacity_sources,collect_catalogs
+        catalogs=collect_catalogs(settings,factory)
         festival_ids={g['id'] for g in festival_groups(settings)}
         has_meta=any(a['platform']=='meta' and any(p['account_key']==a['key'] and p.get('group_id') in festival_ids for p in settings['projects']) for a in settings['accounts'])
-        meta_raw=collect_projects(settings,factory,now,platforms={'meta'},reports=reports) if has_meta else []
-        try: projects=collect_projects(settings,factory,now,reports=reports)
+        meta_raw=collect_projects(settings,factory,now,platforms={'meta'},reports=reports,catalogs=catalogs) if has_meta else []
+        try: projects=collect_projects(settings,factory,now,reports=reports,catalogs=catalogs)
         except AppError:
             if not meta_raw: raise
             projects=meta_raw;source_warnings.append('Google 歷史明細本次未完整取得；Meta 購買模型照常更新，Google 未取得資料不當成零。')
@@ -332,8 +338,6 @@ def refresh_snapshot(store, settings, factory, now=None, force=False):
         model_projects=meta_projects(meta_raw or projects)
         models=build_models(model_projects,through)
         fit=models['aggregate']['fit']
-        from mori.retention_capacity import collect_capacity_sources,collect_catalogs
-        catalogs=collect_catalogs(settings,factory)
         scopes=automatic_scopes(settings,projects,catalogs)
         capacities=collect_capacity_sources(settings,factory,now,scopes=scopes)
         snapshot={'version':VERSION,'source_signature':signature,'updated_at':now.isoformat(),
@@ -351,6 +355,15 @@ def refresh_snapshot(store, settings, factory, now=None, force=False):
         expected={p['id']:{accounts[plan['account_key']]['platform'] for plan in settings['projects'] if plan.get('group_id')==p['id']} for p in projects}
         answers=owner_answers(projects,through,horizon,settings.get('festival_model',{}).get('economics'),expected)
         snapshot['owner_decision']=json_safe({k:v for k,v in answers.items() if k not in ('curve','fit')})
+        from mori.festival_decision import analyze,settings_config
+        planning_cfg=settings_config(settings)
+        planning=analyze(projects,through,horizon,planning_cfg,expected,capacities.get('all',{}))
+        snapshot['planning_decision']=json_safe({k:v for k,v in planning.items() if k not in ('curve','models','scenarios')})
+        planning_record={'at':now.isoformat(),'version':planning.get('version'),'through':str(through),'days':horizon,
+            'config':planning_cfg,'status':planning['status'],
+            **{k:planning.get(k) for k in ('efficiency','profit','ceiling')}}
+        prior=[r for r in previous.get('planning_decision_history',[]) if r['at'][:10]!=today]
+        snapshot['planning_decision_history']=json_safe((prior+[planning_record])[-60:])
         owner_record={'at':now.isoformat(),'through':str(through),'days':horizon,'status':answers['status'],
                       'ceiling':answers.get('ceiling'),'sweet':answers.get('sweet')}
         old=[r for r in previous.get('owner_decision_history',[]) if r['at'][:10]!=owner_record['at'][:10]]

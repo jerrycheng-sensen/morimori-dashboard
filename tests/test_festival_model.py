@@ -229,6 +229,8 @@ render_festival_model(s,store,no_fetch,lambda *args,**kwargs:None)
     assert not app.exception
     app.selectbox(key='festival_reference').select('1').run()
     assert not app.exception
+    app.session_state['festival_legacy_details']=True
+    app.run()
     app.radio(key='festival_curve').set_value('邊際 CPA').run()
     assert not app.exception
     assert any('模型估計' in m.value for m in app.markdown)

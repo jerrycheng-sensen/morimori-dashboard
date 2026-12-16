@@ -147,6 +147,11 @@
     "mori/overview_snapshots.py",
     "tests/test_overview_snapshots.py",
     "mori/region_board.py",
-    "tests/test_region_board.py"
+    "tests/test_region_board.py",
+    "mori/festival_decision.py",
+    "mori/festival_decision_ui.py",
+    "mori/festival_plans.py",
+    "tests/test_festival_decision.py",
+    "FESTIVAL_DECISION.md"
   ]
 }
