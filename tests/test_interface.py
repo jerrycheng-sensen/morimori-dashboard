@@ -6,6 +6,7 @@ from copy import deepcopy
 from streamlit.testing.v1 import AppTest
 from mori.design_system import stylesheet
 from mori.interface import brand_html
+from mori.workspace_shell import PAGES
 
 ROOT=Path(__file__).parents[1]
 
@@ -41,7 +42,29 @@ def test_motion_preferences_and_all_native_pages_keep_the_loaded_business_snapsh
     assert not app.exception and app.session_state['report_view']==snapshot
     assert app.session_state['appearance_replay_id']==1
     for page in ['專案預算','異常規則','通知排程','執行紀錄','帳號與串接','API 與權杖設定','數據總覽']:
-        app.sidebar.radio[0].set_value(page).run()
+        app.button(key='workspace_nav_' + str([label for label, _ in PAGES].index(page))).click().run()
         assert not app.exception,page
         assert app.session_state['report_view']==snapshot
     assert app.session_state['appearance_reduce_motion'] is False
+
+
+def test_workspace_shortcuts_keep_loaded_reports_and_track_selected_native_button(monkeypatch):
+    monkeypatch.setenv('DEMO_MODE', 'true')
+    app=AppTest.from_file(str(ROOT/'app.py'), default_timeout=20).run()
+    app.button(key='overview_read').click().run()
+    snapshot=deepcopy(app.session_state['report_view'])
+    for shortcut, page in [('workspace_quick_budget', '專案預算'), ('workspace_quick_overview', '數據總覽')]:
+        app.button(key=shortcut).click().run()
+        assert not app.exception
+        assert app.session_state['navigation_page'] == page
+        assert app.session_state['report_view'] == snapshot
+        navigation=[app.button(key=f'workspace_nav_{i}') for i in range(len(PAGES))]
+        assert [b.label for b in navigation] == [label for label, _ in PAGES]
+        assert [b.label for b in navigation if b.proto.type == 'primary'] == [page]
+    app.session_state['overview_budget_target']='demo-project'
+    app.run()
+    assert not app.exception
+    assert app.session_state['navigation_page'] == '專案預算'
+    assert 'overview_budget_target' not in app.session_state
+    assert app.session_state['budget_selected_project'] == 'all'  # Unknown project safely falls back.
+    assert app.session_state['report_view'] == snapshot

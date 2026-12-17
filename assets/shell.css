@@ -1,0 +1,81 @@
+/* Shared application shell: a full-width command bar above a distinct raised rail. */
+:root{--mori-shell-top:88px;--mori-shell-gutter:16px;}
+[data-testid="stAppViewContainer"]{background:#edf1ed!important;background-image:none!important;}
+/* Keep Streamlit's status, menu and sidebar-reopen controls usable above our chrome. */
+[data-testid="stHeader"]{background:transparent!important;backdrop-filter:none!important;border:0!important;pointer-events:none!important;height:var(--mori-shell-top)!important;}
+[data-testid="stHeader"] *{pointer-events:none!important;}
+[data-testid="stHeader"] button,[data-testid="stHeader"] a,[data-testid="stHeader"] [role="button"],[data-testid="stHeader"] [role="menuitem"]{pointer-events:auto!important;}
+[data-testid="stToolbar"]{top:0!important;right:0!important;}
+[data-testid="stMain"] .st-key-workspace_topbar{
+ position:fixed!important;inset:0 0 auto 0;z-index:100;box-sizing:border-box;
+ width:100%!important;height:var(--mori-shell-top);min-height:var(--mori-shell-top);
+ padding:14px 260px 14px 28px!important;margin:0!important;
+ background:#fff!important;border:0!important;border-bottom:1px solid #dce5dd!important;
+ border-radius:0!important;box-shadow:0 4px 20px #14382309!important;
+}
+[data-testid="stMain"] .st-key-workspace_topbar [data-testid="stHorizontalBlock"]{height:100%;gap:16px!important;align-items:center;flex-wrap:nowrap!important;}
+[data-testid="stMain"] .st-key-workspace_topbar [data-testid="stColumn"]{min-width:0!important;}
+[data-testid="stMain"] .st-key-workspace_topbar [data-testid="stVerticalBlock"]{gap:0!important;}
+.st-key-workspace_topbar .mori-brand-shell{display:flex!important;flex-direction:row!important;align-items:center!important;gap:14px!important;border:0!important;padding:0!important;margin:0!important;}
+.st-key-workspace_topbar .mori-brand-shell .mori-brand-mark{width:142px!important;max-width:100%!important;height:auto!important;filter:brightness(0) saturate(100%) invert(20%) sepia(18%) saturate(1557%) hue-rotate(78deg) brightness(91%) contrast(93%);}
+.st-key-workspace_topbar .mori-brand-caption{color:#17421E!important;font-size:16px!important;font-weight:650;letter-spacing:.025em!important;line-height:1.5!important;margin:0!important;max-width:6em;}
+.mori-workspace-location{display:flex;flex-direction:column;gap:3px;padding-left:22px;border-left:1px solid #dce5dd;min-width:0;}
+.mori-workspace-location>span{color:#62746a;font-size:16px;white-space:nowrap;}
+.mori-workspace-location>strong{font-size:20px;color:#173e28;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mori-workspace-location em{font-size:16px;font-style:normal;margin-left:10px;color:#916e31;}
+[data-testid="stMain"] .st-key-workspace_topbar button{min-height:46px!important;padding:9px 12px!important;white-space:nowrap!important;border-radius:12px!important;background:#f6f8f4!important;border-color:#e1e7dd!important;box-shadow:0 2px 0 #dce4d7,0 3px 8px #14382306!important;}
+[data-testid="stMain"] .st-key-workspace_topbar button p{font-size:16px!important;font-weight:600!important;}
+[data-testid="stMain"] .st-key-workspace_topbar button:hover:enabled{background:#edf4e9!important;transform:translateY(-1px)!important;}
+/* The rail begins below the bar; content has its own scroll area and inset. */
+[data-testid="stSidebar"]{margin:calc(var(--mori-shell-top) + 16px) 0 16px 16px!important;height:calc(100dvh - var(--mori-shell-top) - 32px)!important;max-height:calc(100dvh - var(--mori-shell-top) - 32px)!important;border-radius:22px!important;background:#102f25!important;border:1px solid #315343!important;box-shadow:0 10px 28px #0c25152b,inset 0 1px 0 #ffffff18!important;}
+[data-testid="stSidebar"][aria-expanded="true"]{width:264px!important;min-width:264px!important;max-width:264px!important;}
+[data-testid="stSidebar"][aria-expanded="false"]{min-width:0!important;max-width:0!important;margin-left:0!important;}
+[data-testid="stSidebarUserContent"]{padding:2px 16px 24px!important;}
+[data-testid="stSidebarContent"]{padding-top:0!important;}
+.mori-rail-heading{display:flex;flex-direction:column;gap:5px;padding:0 8px 20px;}
+.mori-rail-heading>span{color:#adc3b4;font-size:16px;letter-spacing:.08em;}
+.mori-rail-heading>strong{color:#fff;font-size:22px;line-height:1.5;font-weight:700;}
+[data-testid="stSidebar"] .st-key-workspace_navigation{gap:12px!important;margin-bottom:26px;}
+[data-testid="stSidebar"] .st-key-workspace_navigation button{
+ min-height:62px!important;padding:13px 14px!important;justify-content:flex-start!important;
+ background:#1b3d31!important;border:1px solid #3a5849!important;border-radius:14px!important;color:#e4eee5!important;
+ box-shadow:inset 0 1px 0 #ffffff10,0 3px 0 #071e16,0 6px 12px #071e1626!important;
+ transition:transform .16s ease,box-shadow .16s ease,background .16s ease!important;
+}
+[data-testid="stSidebar"] .st-key-workspace_navigation button p{font-size:18px!important;font-weight:650!important;color:inherit!important;line-height:1.5!important;text-align:left;}
+[data-testid="stSidebar"] .st-key-workspace_navigation button [data-testid="stIconMaterial"]{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-width:32px;border:1px solid #ffffff1f;border-radius:9px;background:#ffffff09;box-shadow:inset 0 1px 0 #ffffff10,0 2px 3px #00000020;color:inherit!important;font-size:21px!important;margin-right:5px;}
+[data-testid="stSidebar"] .st-key-workspace_navigation button:hover:enabled{background:#2c5040!important;border-color:#75967d!important;transform:translateY(-2px)!important;box-shadow:inset 0 1px 0 #ffffff18,0 5px 0 #071e16,0 9px 17px #071e1645!important;}
+[data-testid="stSidebar"] .st-key-workspace_navigation button[kind="primary"]{background:#edf4e6!important;border-color:#fff!important;color:#17421E!important;box-shadow:inset 0 1px 0 #fff,0 3px 0 #9cad91,0 7px 18px #071e163d!important;}
+[data-testid="stSidebar"] .st-key-workspace_navigation button[kind="primary"] [data-testid="stIconMaterial"]{background:#17421E!important;border-color:#17421E;color:#fff!important;box-shadow:0 2px 4px #17421e26;}
+[data-testid="stSidebar"] .st-key-workspace_navigation button:active:enabled{transform:translateY(2px)!important;box-shadow:inset 0 1px 2px #00000012,0 1px 0 #071e16!important;}
+[data-testid="stSidebar"] .st-key-workspace_navigation button:focus-visible{outline:3px solid #e0c78b!important;outline-offset:4px;}
+[data-testid="stMain"] [data-testid="stMainBlockContainer"],[data-testid="stMain"]:has(.st-key-overview_query) [data-testid="stMainBlockContainer"]{margin-top:calc(var(--mori-shell-top) + 16px)!important;min-height:calc(100dvh - var(--mori-shell-top) - 32px)!important;border-radius:22px!important;}
+@media(max-width:1250px){
+ [data-testid="stMain"] .st-key-workspace_topbar{padding-left:24px!important;padding-right:220px!important;}
+ .st-key-workspace_topbar .mori-brand-caption{display:none!important;}
+ .mori-workspace-location{padding-left:14px;}
+ .mori-workspace-location>span{display:none;}
+ [data-testid="stMain"] .st-key-workspace_topbar [data-testid="stHorizontalBlock"]{gap:12px!important;}
+}
+@media(max-width:1000px){
+ [data-testid="stMain"] .st-key-workspace_topbar [data-testid="stColumn"]:nth-child(2){display:none!important;}
+ [data-testid="stSidebar"][aria-expanded="true"]{width:248px!important;min-width:248px!important;max-width:248px!important;}
+}
+@media(max-width:760px){
+ :root{--mori-shell-top:76px;}
+ [data-testid="stMain"] .st-key-workspace_topbar{padding:12px 112px 12px 54px!important;}
+ [data-testid="stMain"] .st-key-workspace_topbar [data-testid="stColumn"]:nth-child(3),[data-testid="stMain"] .st-key-workspace_topbar [data-testid="stColumn"]:nth-child(4){display:none!important;}
+ [data-testid="stMain"] .st-key-workspace_topbar [data-testid="stColumn"]:first-child{flex:1 1 auto!important;width:auto!important;}
+ [data-testid="stMain"] .st-key-workspace_topbar [data-testid="stColumn"]:last-child{flex:0 0 46px!important;width:46px!important;}
+ [data-testid="stMain"] .st-key-workspace_topbar [data-testid="stPopover"] button{width:46px!important;padding:8px!important;}
+ [data-testid="stMain"] .st-key-workspace_topbar [data-testid="stPopover"] button [data-testid="stMarkdownContainer"]{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;}
+ [data-testid="stMain"] .st-key-workspace_topbar [data-testid="stPopover"] button>svg{display:none!important;}
+ .st-key-workspace_topbar .mori-brand-shell .mori-brand-mark{width:116px!important;}
+ [data-testid="stSidebar"]{margin:calc(var(--mori-shell-top) + 10px) 0 10px 10px!important;height:calc(100dvh - var(--mori-shell-top) - 20px)!important;max-height:calc(100dvh - var(--mori-shell-top) - 20px)!important;}
+ [data-testid="stSidebar"][aria-expanded="true"]{width:min(264px,calc(100vw - 20px))!important;min-width:0!important;max-width:264px!important;}
+ [data-testid="stMain"] [data-testid="stMainBlockContainer"],[data-testid="stMain"]:has(.st-key-overview_query) [data-testid="stMainBlockContainer"]{margin:calc(var(--mori-shell-top) + 10px) 9px 9px!important;padding:24px 17px 30px!important;min-height:calc(100dvh - var(--mori-shell-top) - 19px)!important;}
+}
+@media(prefers-reduced-motion:reduce){[data-testid="stSidebar"] .st-key-workspace_navigation button{transition:none!important;transform:none!important;}}
+.mori-reduced-motion [data-testid="stSidebar"] .st-key-workspace_navigation button{transition:none!important;transform:none!important;}
+
+@media(min-width:761px){[data-testid="stApp"]:has([data-testid="stExpandSidebarButton"]) .st-key-workspace_topbar{padding-left:76px!important;}}

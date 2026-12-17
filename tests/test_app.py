@@ -27,7 +27,7 @@ def test_live_app_without_password_opens_dashboard(monkeypatch):
         app.secrets.update({"STATE_REPO":"owner/private", "STATE_TOKEN":"test-only"})
         app.run()
         assert not app.exception
-        assert app.sidebar.radio
+        assert any(b.label == '數據總覽' for b in app.sidebar.button)
         assert not any(x.label == "管理密碼" for x in app.text_input)
         assert not any(x.label == "登出" for x in app.button)
 
@@ -36,19 +36,19 @@ def test_demo_all_pages_and_data_display(monkeypatch):
     monkeypatch.setenv("DEMO_MODE", "true")
     app = AppTest.from_file(APP, default_timeout=15).run()
     assert not app.exception
-    app.button[0].click().run()
+    app.button(key="overview_read").click().run()
     assert not app.exception
     assert app.dataframe
     assert any("示範" in element.value for element in app.warning)
     for page in ["專案預算", "異常規則", "通知排程", "執行紀錄", "帳號與串接", "API 與權杖設定"]:
-        app.sidebar.radio[0].set_value(page).run()
+        next(b for b in app.sidebar.button if b.label == page).click().run()
         assert not app.exception, page
 
 
 def test_rule_save_selects_saved_rule_and_updates_in_place(monkeypatch):
     monkeypatch.setenv('DEMO_MODE', 'true')
     app = AppTest.from_file(APP, default_timeout=15).run()
-    app.sidebar.radio[0].set_value('異常規則').run()
+    next(b for b in app.sidebar.button if b.label == '異常規則').click().run()
     next(x for x in app.text_input if x.label == '規則名稱').set_value('永華店開幕')
     next(x for x in app.checkbox if x.label == '啟用規則').check()
     next(x for x in app.text_input if x.label == '廣告名稱包含').set_value('永華店開幕')
@@ -70,7 +70,7 @@ def test_rule_save_selects_saved_rule_and_updates_in_place(monkeypatch):
 def test_rule_delete_requires_confirmation_and_new_button_opens_empty_form(monkeypatch):
     monkeypatch.setenv('DEMO_MODE', 'true')
     app = AppTest.from_file(APP, default_timeout=15).run()
-    app.sidebar.radio[0].set_value('異常規則').run()
+    next(b for b in app.sidebar.button if b.label == '異常規則').click().run()
     app.selectbox(key='rule_editor_choice').set_value('demo-rule').run()
     assert next(x for x in app.button if x.label == '刪除此規則').disabled
     next(x for x in app.checkbox if x.label == '確認刪除這筆已儲存規則').check().run()
@@ -95,12 +95,12 @@ def test_live_navigation_reuses_reads_and_only_execution_page_loads_runtime(monk
         app.secrets.update({'STATE_REPO': 'owner/private', 'STATE_TOKEN': 'test-only', 'CREDENTIALS_KEY': ''})
         app.run()
         for page in ['通知排程', '專案預算', '異常規則', '帳號與串接']:
-            app.sidebar.radio[0].set_value(page).run()
+            next(b for b in app.sidebar.button if b.label == page).click().run()
             assert not app.exception
         assert settings_read.call_count == 1
         assert vault_read.call_count == 1
         assert runtime_read.call_count == 0
-        app.sidebar.radio[0].set_value('執行紀錄').run()
+        next(b for b in app.sidebar.button if b.label == '執行紀錄').click().run()
         assert runtime_read.call_count == 1
         next(x for x in app.button if x.label == '重新整理紀錄').click().run()
         assert runtime_read.call_count == 2
@@ -114,7 +114,7 @@ def test_budget_group_and_two_platform_plans_save_and_render_separate_progress(m
     from datetime import date
     monkeypatch.setenv('DEMO_MODE', 'true')
     app = AppTest.from_file(APP, default_timeout=15).run()
-    app.sidebar.radio[0].set_value('專案預算').run()
+    next(b for b in app.sidebar.button if b.label == '專案預算').click().run()
     app.button(key='budget_nav_edit').click().run()
     next(x for x in app.text_input if x.label == '專案名稱').set_value('感謝祭')
     next(x for x in app.selectbox if x.label == '廣告投放專案分類').set_value('檔期')
@@ -177,7 +177,7 @@ def test_budget_transfer_ui_posts_once_and_updates_both_cards(monkeypatch):
     app = AppTest.from_file(APP, default_timeout=15)
     app.session_state['demo_settings'] = s
     app.run()
-    app.sidebar.radio[0].set_value('專案預算').run()
+    next(b for b in app.sidebar.button if b.label == '專案預算').click().run()
     next(x for x in app.button if x.label == '重新讀取').click().run()
     app.button(key='budget_nav_ledger').click().run()
     next(x for x in app.number_input if x.label == '轉移金額').set_value(36386.)
@@ -226,15 +226,15 @@ def test_budget_initial_load_only_until_manual_read_even_after_navigation_or_ela
     app = AppTest.from_file(APP,default_timeout=15)
     app.session_state['demo_settings'] = s
     app.run()
-    app.sidebar.radio[0].set_value('專案預算').run()
+    next(b for b in app.sidebar.button if b.label == '專案預算').click().run()
     assert not app.exception and len(calls) == 1
     assert app.session_state['budget_view']['results']['p']['spend'] == 1200
     assert '累計花費$1,200' in displayed_money(app, '累計花費')
     # Fragment-only filters must not read the API on every click.
     app.selectbox(key='budget_state_filter').set_value('進行中').run()
     assert not app.exception and len(calls) == 1
-    app.sidebar.radio[0].set_value('數據總覽').run()
-    app.sidebar.radio[0].set_value('專案預算').run()
+    next(b for b in app.sidebar.button if b.label == '數據總覽').click().run()
+    next(b for b in app.sidebar.button if b.label == '專案預算').click().run()
     assert not app.exception and len(calls) == 1
     view = dict(app.session_state['budget_view'])
     view['requested_at'] = (datetime.now(TAIPEI) - timedelta(seconds=61)).isoformat()
@@ -266,7 +266,7 @@ def test_project_rail_switch_search_year_and_status_reuse_spend(monkeypatch):
     app = AppTest.from_file(APP, default_timeout=15)
     app.session_state['demo_settings'] = settings
     app.run()
-    app.sidebar.radio[0].set_value('專案預算').run()
+    next(b for b in app.sidebar.button if b.label == '專案預算').click().run()
     assert not app.exception and len(calls) == 1
     app.selectbox(key='budget_nav_year').set_value(2026).run()
     app.button(key='budget_project_group:l').click().run()
@@ -299,7 +299,7 @@ def test_invoice_page_requires_attachment_and_void_updates_only_platform_status(
     app = AppTest.from_file(APP, default_timeout=15)
     app.session_state['demo_settings'] = s
     app.run()
-    app.sidebar.radio[0].set_value('專案預算').run()
+    next(b for b in app.sidebar.button if b.label == '專案預算').click().run()
     view = app.session_state['budget_view']
     app.button(key='budget_nav_invoices').click().run()
     assert not app.exception
@@ -340,7 +340,7 @@ def test_invoice_upload_save_roundtrip_and_overview_link(monkeypatch):
     app = AppTest.from_file(APP, default_timeout=15)
     app.session_state['demo_settings'] = settings
     app.run()
-    app.sidebar.radio[0].set_value('專案預算').run()
+    next(b for b in app.sidebar.button if b.label == '專案預算').click().run()
     app.button(key='budget_nav_invoices').click().run()
     app.text_input(key='invoice_amount_m_order').set_value('F-test-roundtrip')
     next(x for x in app.text_input if x.label == '發票號碼／憑證編號').set_value('AB12345678')
@@ -377,7 +377,7 @@ def test_header_totals_stay_visible_across_tabs_and_reuse_account_reads(monkeypa
     app = AppTest.from_file(APP, default_timeout=15)
     app.session_state['demo_settings'] = s
     app.run()
-    app.sidebar.radio[0].set_value('專案預算').run()
+    next(b for b in app.sidebar.button if b.label == '專案預算').click().run()
     assert not app.exception and len(calls) == 1
     assert any('雙平台預算總覽' in m.value for m in app.markdown)
     initial = app.session_state['budget_account_view']
@@ -454,5 +454,5 @@ def test_overview_group_drilldown_opens_matching_budget_project(monkeypatch):
     assert any('$18,900' in str(m.proto) and 'mori-overview-card' in str(m.proto) for m in app.get('html'))
     app.button(key='overview_open_budget').click().run()
     assert not app.exception
-    assert app.sidebar.radio[0].value == '專案預算'
+    assert app.session_state['navigation_page'] == '專案預算'
     assert app.session_state['budget_selected_project'] == 'group:fixture'
