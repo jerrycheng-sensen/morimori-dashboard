@@ -90,8 +90,8 @@ demo = str(secret("DEMO_MODE", "false")).lower() == "true"
 if demo:
     st.warning("示範模式｜以下為人工建立的示例，未串接真實廣告帳號、不儲存設定、不發送 LINE。")
 
-from mori.interface import brand_html, motion_preferences, render_motion
-st.sidebar.markdown(brand_html(),unsafe_allow_html=True)
+from mori.interface import motion_preferences, render_motion
+from mori.workspace_shell import APP_VERSION, render_workspace_shell
 
 pending_overview_budget = st.session_state.pop('overview_budget_target', None)
 if pending_overview_budget:
@@ -102,7 +102,7 @@ if pending_overview_budget:
     st.session_state.budget_nav_search = ''
     st.session_state.budget_state_filter = '全部'
     st.session_state.budget_category_filter = '全部'
-page = st.sidebar.radio("功能", ["數據總覽", "專案預算", "異常規則", "通知排程", "執行紀錄", "帳號與串接", "API 與權杖設定"], key="navigation_page")
+page = render_workspace_shell(demo=demo)
 # First budget visit loads data. Navigation and filter changes reuse this
 # session snapshot; only the manual button requests another read.
 if st.session_state.get('last_navigation_page') != page:
@@ -111,7 +111,7 @@ if st.session_state.get('last_navigation_page') != page:
     st.session_state.last_navigation_page = page
 st.sidebar.caption("台灣時間 " + datetime.now(TAIPEI).strftime("%Y/%m/%d %H:%M"))
 with st.sidebar.expander("系統資訊與外觀"):
-    st.caption("系統版本：2026.12.16.86")
+    st.caption("系統版本：" + APP_VERSION)
     motion_preferences()
     logo = st.file_uploader("品牌 Logo（此次瀏覽使用）", type=["png", "jpg", "jpeg"])
     if logo:

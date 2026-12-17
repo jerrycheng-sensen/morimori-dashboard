@@ -55,7 +55,7 @@ def test_app_can_edit_meta_select_duplicate_google_and_delete_it(monkeypatch):
     monkeypatch.setenv('DEMO_MODE', 'true')
     app = AppTest.from_file(str(Path(__file__).parents[1] / 'app.py'), default_timeout=15).run()
     app.session_state['demo_settings'] = config()
-    app.sidebar.radio[0].set_value('帳號與串接').run()
+    next(b for b in app.sidebar.button if b.label == '帳號與串接').click().run()
     assert not app.exception
     # Existing selector is explicit; duplicate names remain distinguishable.
     select = next(x for x in app.selectbox if x.label == '選擇要編輯的帳號')
