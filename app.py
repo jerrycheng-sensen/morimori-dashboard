@@ -231,11 +231,17 @@ if page == "數據總覽":
             overview_project_id = st.session_state.get('overview_query_project', 'all')
             snapshot_context = hashlib.sha256(json.dumps([creds, str(secret('STATE_REPO')), str(secret('STATE_BRANCH'))],sort_keys=True).encode()).hexdigest()
             snapshots = SnapshotCache(None if demo else store, st.session_state.setdefault('overview_snapshot_memory', {}))
-            scope = snapshot_key(settings,keys,period,overview_project_id,snapshot_context) if len(period)==2 and keys else None
+            from mori.overview_consistency import VERSION as COHORT_VERSION, project_period, project_view, ensure_period_costs
+            source_period = project_period(settings, keys, overview_project_id, datetime.now(TAIPEI).date())
+            read_period = source_period or period
+            scope_context = snapshot_context + ('|' + COHORT_VERSION if source_period else '')
+            scope = snapshot_key(settings,keys,read_period,overview_project_id,scope_context) if len(period)==2 and keys else None
             cached_view = snapshots.get(scope) if scope else None
             force_refresh = st.session_state.get('overview_force_refresh_requested', False)
             st.session_state.overview_using_snapshot = bool(cached_view)
             if cached_view:
+                cached_view = project_view(cached_view, period, source_period) if source_period else cached_view
+                if source_period: cached_view['cohort_scope'] = scope
                 cached_view['period'] = tuple(cached_view['period'])
                 cached_view['previous_period'] = tuple(cached_view.get('previous_period', ()))
                 st.session_state.report_view = cached_view
@@ -261,14 +267,14 @@ if page == "數據總覽":
                                               lambda account: fetch_overview_account(account, provider_for(account, creds), start, end, settings,
                                                   overview_project_id))
                     with st.spinner('讀取廣告數據與比較期間…' if compare else '讀取廣告數據…'):
-                        reports, errors = load_period(*period)
+                        reports, errors = load_period(*read_period)
                         earlier = previous_period(period)
                         previous_reports, previous_errors = load_period(*earlier) if compare else ([], [])
                     from mori.overview_loading import fetch_overview_account
                     from mori.overview_performance import optional_benchmarks
                     history_cache={}
                     if overview_project_id!='all':
-                        history_cache={(r['account_key'],str(period[0]),str(period[1]),overview_project_id):r for r in reports}
+                        history_cache={(r['account_key'],str(read_period[0]),str(read_period[1]),overview_project_id):r for r in reports}
                     def load_history(account,start,end,gid):
                         cache_key=(account['key'],str(start),str(end),gid)
                         if cache_key in history_cache:return history_cache[cache_key]
@@ -289,6 +295,9 @@ if page == "數據總覽":
                         'at': datetime.now(TAIPEI).isoformat(), 'comparison': compare,
                         'previous_reports': previous_reports, 'previous_errors': previous_errors,
                         'previous_period': tuple(map(str, earlier))}
+                    if source_period:
+                        st.session_state.report_view = project_view(st.session_state.report_view, period, source_period)
+                        st.session_state.report_view['cohort_scope'] = scope
                     st.session_state.overview_using_snapshot = False
                     complete = not errors and set(keys)=={r['account_key'] for r in reports}
                     if complete:
@@ -299,10 +308,24 @@ if page == "數據總覽":
                             'refresh_errors':errors or ['部分帳號未完成；保留上次完整快照。']}
                     if snapshots.warning:
                         st.warning(snapshots.warning)
+            if read and source_period and len(period)==2:
+                current_view = st.session_state.get('report_view')
+                if current_view and current_view.get('booking_source_basis') == COHORT_VERSION and not current_view.get('errors') and not current_view.get('refresh_errors'):
+                    # New date windows reuse the same daily booking rows. Only a
+                    # missing exact-period cost audit may require a provider read.
+                    changed = ensure_period_costs(current_view, settings, overview_project_id,
+                        account_by_key, (lambda account: None) if demo else (lambda account: provider_for(account, creds)), period) if not demo else False
+                    if changed:
+                        snapshots.put(scope, current_view)
+                        if snapshots.warning: st.warning(snapshots.warning)
             @st.fragment
             def overview_fragment(view):
                 render_overview(view, keys, period, settings, names, account_by_key, save_settings=save_settings)
-            overview_fragment(st.session_state.get("report_view"))
+            display_view = st.session_state.get('report_view')
+            if source_period and (not display_view or display_view.get('booking_source_basis') != COHORT_VERSION or display_view.get('cohort_scope') != scope):
+                st.info('請按「讀取數據」建立完整專案的統一資料批次；舊的獨立分段快照不再混用。')
+                display_view = None
+            overview_fragment(display_view)
 
 elif page == "帳號與串接":
     st.info("平台權杖請到左側「API 與權杖設定」集中填寫；本頁只管理廣告帳號與訂位事件。")
