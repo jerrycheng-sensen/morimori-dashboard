@@ -146,7 +146,7 @@ def performance_rows(frame, reports, period, cash=False, cfg=None, level='campai
             scope[field] = scope[field].fillna('').astype(str)
         for _, group in scope.groupby(fields, dropna=False, sort=False):
             row = group.iloc[0]
-            m = metrics(group, cash, cfg)
+            m = metrics(group, cash, cfg, reports=reports, period=period)
             reach = reach_for(group, reports, period) if platform == 'meta' else None
             common = {'平台': 'Meta' if platform == 'meta' else 'Google Ads',
                       '活動': str(row.campaign_name),
@@ -197,11 +197,11 @@ def performance_rows(frame, reports, period, cash=False, cfg=None, level='campai
     return output
 
 
-def basic_demand_rows(frame, period, cash=False, cfg=None):
+def basic_demand_rows(frame, period, cash=False, cfg=None, *, reports=None):
     """Observed cost/day only; not a demand cap, forecast or deduplicated outcome."""
     if frame.currency.nunique() > 1:
         return [{**row, '幣別': currency} for currency, part in frame.groupby('currency')
-                for row in basic_demand_rows(part, period, cash, cfg)]
+                for row in basic_demand_rows(part, period, cash, cfg, reports=reports)]
     groups = {'Meta 再行銷': [], 'Google 品牌搜尋': []}
     for index, row in frame.iterrows():
         kind = strategy(row.to_dict())
@@ -213,7 +213,7 @@ def basic_demand_rows(frame, period, cash=False, cfg=None):
     output = []
     for label, indices in groups.items():
         part = frame.loc[indices]
-        m = metrics(part, cash, cfg)
+        m = metrics(part, cash, cfg, reports=reports, period=period)
         output.append({'基本需求來源': label, '狀態': '已有辨識資料' if indices else '未辨識到符合廣告',
                        '花費': m['spend'] if indices else None, '平台回報訂位': m['bookings'] if indices else None,
                        'CPA': m['cpa'] if indices else None, '觀測日數': int(days),

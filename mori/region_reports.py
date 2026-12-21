@@ -28,7 +28,7 @@ def classified_frame(frame):
     return result
 
 
-def summaries(frame, missing_platforms=()):
+def summaries(frame, missing_platforms=(), *, reports=None, period=None):
     if frame.empty:
         return [], []
     from mori.report_exports import precision_frame
@@ -38,10 +38,10 @@ def summaries(frame, missing_platforms=()):
     missing = set(missing_platforms)
     fields = ('spend', 'bookings', 'cpa', 'impressions', 'clicks', 'cpc', 'ctr', 'cpm')
     for currency, currency_rows in work.groupby('currency', sort=True):
-        total = metrics(currency_rows)
+        total = metrics(currency_rows,reports=reports,period=period)
         for region in REGION_ORDER:
             part = currency_rows[currency_rows.region == region]
-            values = metrics(part) if not part.empty else {}
+            values = metrics(part,reports=reports,period=period) if not part.empty else {}
             combined.append({'currency': currency, 'region': region, 'complete': not missing,
                 'status': 'partial' if missing else 'ok' if not part.empty else 'no_matching_ads',
                 **{k: values.get(k) if not missing else None for k in fields},
@@ -49,7 +49,7 @@ def summaries(frame, missing_platforms=()):
                 'booking_share': divide(values.get('bookings'), total['bookings']) if not missing and not part.empty else None})
             for platform in ('meta', 'google'):
                 scope = part[part.platform == platform]
-                values = metrics(scope) if not scope.empty else {}
+                values = metrics(scope,reports=reports,period=period) if not scope.empty else {}
                 platforms.append({'currency': currency, 'region': region, 'platform': platform,
                     'complete': platform not in missing,
                     'status': 'partial' if platform in missing else 'ok' if not scope.empty else 'no_matching_ads',
@@ -79,7 +79,7 @@ def name_mapping(frame):
 def region_bundle(frame, settings, selected, period, view, missing_platforms=()):
     from mori.report_exports import overview_bundle, exact
     report = overview_bundle(frame, settings, selected, period, view)
-    combined, platforms = summaries(frame, missing_platforms)
+    combined, platforms = summaries(frame, missing_platforms, reports=view.get('reports',[]), period=period)
     daily = []
     for day, part in frame.groupby('date'):
         rows, _ = summaries(part, missing_platforms)
@@ -107,7 +107,7 @@ def render_regions(frame, settings, selected, period, view, missing_platforms=()
     export_factory = lambda: region_bundle(frame, settings, selected, period, view, missing_platforms)
     export_source = export_signature(settings,selected,period,view,extra=sorted(missing_platforms))
     render_direct_downloads(export_factory,export_source,key='region_export')
-    combined, platforms = summaries(frame, missing_platforms)
+    combined, platforms = summaries(frame, missing_platforms, reports=view.get('reports',[]), period=period)
     if missing_platforms:
         st.warning('部分帳號讀取失敗，雙平台合計與占比暫不顯示；已成功的平台可在表內查看。')
     work = classified_frame(frame)
@@ -118,7 +118,7 @@ def render_regions(frame, settings, selected, period, view, missing_platforms=()
     st.markdown('### 地區投放版圖')
     choice = render_platform_switch()
     st.caption('北區：新北、桃園、新竹；中區：台中；南區：台南、高雄。占比以目前平台的專案總量計算，全門店另列。')
-    scoped = scope_rows(frame, choice, missing_platforms, prepared=(combined, platforms))
+    scoped = scope_rows(frame, choice, missing_platforms, prepared=(combined, platforms),reports=view.get('reports',[]),period=period)
     if choice != '雙平台' and {'Meta':'meta','Google':'google'}[choice] in missing_platforms:
         st.warning(choice+' 尚未完整讀取；不以零或另一平台的數據代替。')
     for currency in sorted({r['currency'] for r in scoped}):

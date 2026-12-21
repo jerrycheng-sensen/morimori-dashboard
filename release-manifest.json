@@ -147,6 +147,7 @@
     "tests/test_overview_workspace.py",
     "tests/test_owner_decision.py",
     "tests/test_performance_model.py",
+    "tests/test_period_spend.py",
     "tests/test_project_navigation.py",
     "tests/test_region_board.py",
     "tests/test_region_reports.py",

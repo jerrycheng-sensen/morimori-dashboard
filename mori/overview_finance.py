@@ -66,7 +66,7 @@ def scenario(spend,bookings,platform,cfg):
             'fee':fee,'tax':tax,'full_cost':cost,'revenue':revenue,'profit':profit}
 
 
-def financial_summary(frame,settings,project_id=None,period=None):
+def financial_summary(frame,settings,project_id=None,period=None,*,reports=None):
     # Settings validation also runs in the lean scheduler without pandas.
     from mori.overview_tables import numeric
     groups=project_groups(settings)
@@ -78,7 +78,7 @@ def financial_summary(frame,settings,project_id=None,period=None):
             part,issue=project_slice(frame,group['plans'],period,settings)
             if not issue:
                 for index in part.index: owners[index].append(gid)
-    records=[];used={};issues=set()
+    records=[];used={};issues=set();period_groups={}
     for index,row in frame.iterrows():
         ids=owners[index]
         ambiguous=len(ids)>1
@@ -91,8 +91,18 @@ def financial_summary(frame,settings,project_id=None,period=None):
             r['revenue']=r['profit']=None;issues.add('部分廣告同時符合多個專案，營收與獲利暫不加總。')
         if cfg['margin_basis']=='unconfirmed':issues.add('尚有專案未確認利潤率口徑。')
         records.append({**r,'date':str(row.date),'platform':row.platform,'project_id':key})
+        period_groups.setdefault((key,row.platform,ambiguous),[]).append(index)
     def aggregate(items):
         return {key:(None if not items or any(r[key] is None for r in items) else sum((r[key] for r in items),Decimal(0)))
                 for key in ('spend','bookings','fee','tax','full_cost','revenue','profit')}
-    return {'total':aggregate(records),'platforms':{p:aggregate([r for r in records if r['platform']==p]) for p in ('meta','google')},
-            'rows':records,'configs':used,'issues':sorted(issues)}
+    period_records=records
+    if reports is not None and period is not None:
+        from mori.overview_data import metrics
+        period_records=[]
+        for (key,platform,ambiguous),indices in period_groups.items():
+            m=metrics(frame.loc[indices],reports=reports,period=period)
+            r=scenario(m['spend'],m['bookings'],platform,used[key])
+            if ambiguous:r['revenue']=r['profit']=None
+            period_records.append({**r,'platform':platform,'project_id':key,'spend_basis':m['spend_basis']})
+    return {'total':aggregate(period_records),'platforms':{p:aggregate([r for r in period_records if r['platform']==p]) for p in ('meta','google')},
+            'rows':records,'period_rows':period_records,'configs':used,'issues':sorted(issues)}

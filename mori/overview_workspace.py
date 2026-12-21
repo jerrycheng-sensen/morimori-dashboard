@@ -57,7 +57,7 @@ def type_panel(frame, platform, reports, period, cash, cfg):
         types.append('待分類' if platform == 'meta' else '其他')
     heading('Meta｜四大核心效益' if platform == 'meta' else 'Google｜搜尋與 PMAX',
             '按活動目的評估成果；每類都保留訂位作為補充。' if platform == 'meta' else '先看訂位與 CPA，再看需求承接及素材群組。')
-    total = metrics(part, cash, cfg)
+    total = metrics(part, cash, cfg, reports=reports, period=period)
     total_reach = reach_for(part, reports, period) if platform == 'meta' else None
     platform_summary = {'平台': PLATFORMS[platform], '花費': total['spend'], '訂位': total['bookings'],
                         'CPA': total['cpa'], '曝光': total['impressions'], '點擊': total['clicks'],
@@ -67,7 +67,7 @@ def type_panel(frame, platform, reports, period, cash, cfg):
             '頻率': divide(total['impressions'], numeric(total_reach)), 'CPM': total['cpm'],
             '連外點擊': total['outbound_clicks'], '連外 CTR': total['outbound_ctr']})
     metric_table([platform_summary])
-    denom = metrics(part, cash, cfg)['spend']
+    denom = metrics(part, cash, cfg, reports=reports, period=period)['spend']
     # Two columns remain legible on a laptop; native columns stack on phones.
     for offset in range(0, len(types), 2):
         for col, kind in zip(st.columns(2), types[offset:offset + 2]):
@@ -77,7 +77,7 @@ def type_panel(frame, platform, reports, period, cash, cfg):
                 if scope.empty:
                     st.caption('此期間沒有這一類廣告')
                     continue
-                m = metrics(scope, cash, cfg)
+                m = metrics(scope, cash, cfg, reports=reports, period=period)
                 st.caption('投入 ' + money_text(m['spend'], platform) + ' · 占平台 ' + rate(divide(m['spend'], denom)))
                 if kind == '曝光':
                     reach = reach_for(scope, reports, period)
@@ -119,7 +119,7 @@ def type_panel(frame, platform, reports, period, cash, cfg):
         scope['_strategy'] = [strategy(r) for r in scope.to_dict('records')]
         rows = []
         for (kind, group), values in scope.groupby(['_type', '_strategy']):
-            m = metrics(values, cash, cfg)
+            m = metrics(values, cash, cfg, reports=reports, period=period)
             rows.append({'類型': kind, '投放分組': group, '花費': m['spend'], '占平台預算': rate(divide(m['spend'], denom)),
                          '訂位': number(m['bookings']), 'CPA': m['cpa'], '曝光': number(m['impressions']),
                          '點擊': number(m['clicks']), 'CTR': rate(m['ctr'])})
@@ -214,11 +214,11 @@ def project_table(frame, groups, view, loaded, settings, cash, cfg):
             issue = '帳號資料未完整'
         if len(set(part.currency)) > 1:
             issue = '不同幣別須分開'
-        m = metrics(part, cash, cfg)
+        m = metrics(part, cash, cfg, reports=view['reports'], period=view['period'])
         row = {'專案': group['name'], '廣告期間': min(p['start'] for p in group['plans']) + ' — ' + max(p['end'] for p in group['plans']),
                '花費': None if issue else m['spend'], '狀態': issue or ('此區間無投放' if part.empty else '已依規則認列')}
         for platform, label in PLATFORMS.items():
-            sub = metrics(part[part.platform == platform], cash, cfg)
+            sub = metrics(part[part.platform == platform], cash, cfg, reports=view['reports'], period=view['period'])
             row[label + ' 訂位'] = '未取得' if issue else number(sub['bookings'])
             row[label + ' CPA'] = None if issue else sub['cpa']
         rows.append(row)

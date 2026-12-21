@@ -24,15 +24,15 @@ def giveaway_frame(frame):
     return part
 
 
-def giveaway_summary(frame):
+def giveaway_summary(frame, *, reports=None, period=None):
     """Matched spend / matched interactions. Unknown ad names cannot become non-giveaways."""
     part=giveaway_frame(frame);output=[]
     for currency,whole in part.groupby('currency'):
         unknown=whole[whole['_giveaway']=='unknown'];unknown_names=not unknown.empty
-        overall=metrics(whole)
+        overall=metrics(whole,reports=reports,period=period)
         for key,label in GROUPS.items():
             scope=whole if key=='all' else whole[whole['_giveaway']==key]
-            m=metrics(scope);empty=scope.empty
+            m=metrics(scope,reports=reports,period=period);empty=scope.empty
             interactions=Decimal(0) if empty else m['engagement']
             ids={(str(r.get('account_key','')),str(r.get('ad_id',''))) for r in scope.to_dict('records')}
             complete=key in ('all','unknown') or not unknown_names

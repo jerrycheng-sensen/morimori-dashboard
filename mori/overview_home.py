@@ -90,7 +90,7 @@ def trend_chart(frame,cfg,cash,suffix='',finance=None,benchmarks=None,settings=N
             spec['layer'][0]['encoding']['x']['scale']={'domain':[str(frame.date.min()),str(frame.date.max())]}
             render_chart(spec=spec,width='stretch')
         st.html('<div class="mori-trend-guide">'+''.join(guides)+'</div>')
-        st.caption('平均線採全部已讀取檔期：花費、訂位等為每日平均；CPA 等比率採總分子 ÷ 總分母。金額與上方均為後台未稅花費。')
+        st.caption('平均線採全部已讀取檔期：花費、訂位等為每日平均；CPA 等比率採總分子 ÷ 總分母。每日趨勢保留逐日 API 原始值；上方整檔花費採已核對的整段 API，兩者可能有小額差異。')
         if (benchmarks or {}).get('errors'):st.caption('部分歷史檔期未完整取得；平均線只含成功資料，詳見頁尾算法。')
         if selected=='frequency':st.caption('頻率平均線＝歷史曝光合計 ÷ 各日去重觸及合計，為加權每日頻率。')
 
@@ -100,12 +100,12 @@ def render_effects(frame,platform,reports,period,cash,cfg):
     if part.empty:return
     types=['曝光','流量','互動','轉換'] if platform=='meta' else ['搜尋','PMAX']
     part['_type']=[activity_type(r) for r in part.to_dict('records')]
-    total=metrics(part,cash,cfg);cards=[]
+    total=metrics(part,cash,cfg,reports=reports,period=period);cards=[]
     for kind in types+sorted(set(part['_type'])-set(types)):
         scope=part[part['_type']==kind]
         if scope.empty:
             cards.append(outcome_card(kind,'',None,None,[],True));continue
-        m=metrics(scope,cash,cfg);reach=reach_for(scope,reports,period) if platform=='meta' else None
+        m=metrics(scope,cash,cfg,reports=reports,period=period);reach=reach_for(scope,reports,period) if platform=='meta' else None
         label,value={'曝光':('曝光次數',m['impressions']),'流量':('連結頁面瀏覽',m['landing']),
                      '互動':('互動次數',m['engagement'])}.get(kind,('平台回報訂位',m['bookings']))
         def share(field):
@@ -235,9 +235,9 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
     for currency, values in shown.groupby('currency'):
         if shown.currency.nunique()>1 and currency!='TWD':
             st.subheader(currency)
-        data = {p: metrics(values[values.platform==p]) for p in ('meta','google')}
+        data = {p: metrics(values[values.platform==p],reports=view['reports'],period=view['period']) for p in ('meta','google')}
         missing = {p: values[values.platform==p].empty or bool({k for k in relevant if account_by_key[k]['platform']==p}-loaded) for p in data}
-        raw = metrics(values)['spend']
+        raw = metrics(values,reports=view['reports'],period=view['period'])['spend']
         budget = None
         complete_period = False
         if group and shown.currency.nunique()==1:
@@ -245,9 +245,9 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
             budget = adjusted_budget(plans, settings, datetime.now(TAIPEI).date().isoformat())
             complete_period = view['period'][0] <= min(p['start'] for p in plans) and view['period'][1] >= max(p['end'] for p in plans)
         from mori.overview_finance import financial_summary
-        finance = financial_summary(values,settings,selected,view['period'])
+        finance = financial_summary(values,settings,selected,view['period'],reports=view['reports'])
         f = finance['total']
-        raw_data={p:metrics(values[values.platform==p]) for p in ('meta','google')}
+        raw_data={p:metrics(values[values.platform==p],reports=view['reports'],period=view['period']) for p in ('meta','google')}
         configs=list(finance['configs'].values())
         if len({(c['ticket'],c['party_size'],c['cancel_rate']) for c in configs})==1:
             c=configs[0]
@@ -265,7 +265,8 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
         booking_rows=[(p,label,whole(None if missing[p] else raw_data[p]['bookings']),'CPA '+whole_cash(None if missing[p] else raw_data[p]['cpa'])) for p,label,_ in platforms]
         def finance_rows(field):
             return [(p,label,whole_cash(None if missing[p] else finance['platforms'][p][field]),'歸因試算') for p,label,_ in platforms]
-        cards=[kpi('廣告花費',None if incomplete else raw,'',monetary=True,rows=spend_rows,split=split('spend')),
+        spend_note = ('Meta 整段 API 已核對' if raw_data['meta'].get('spend_basis') == 'meta_all_days; google_original_cost' else 'Meta 逐日參考，整段待核對') if not values[values.platform=='meta'].empty else 'Google Ads 原始花費'
+        cards=[kpi('廣告花費',None if incomplete else raw,spend_note,monetary=True,rows=spend_rows,split=split('spend')),
                kpi('廣告訂位',None if incomplete else f['bookings'],'',integer=True,rows=booking_rows,split=split('bookings')),
                kpi('預估營收',None if incomplete else f['revenue'],revenue_note,monetary=True,integer=True,rows=finance_rows('revenue'),split=split('revenue')),
                kpi('預估淨利',None if incomplete else f['profit'],profit_note,monetary=True,integer=True,rows=finance_rows('profit'),split=split('profit'))]
@@ -294,19 +295,19 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
         elif history.get('updated_at'):
             st.caption('歷史平均線更新時間：'+str(history['updated_at'])+'；與本次專案資料的更新時間分開。')
         trend_chart(values,cfg,False,'_'+str(currency) if shown.currency.nunique()>1 else '',finance=finance,benchmarks=view.get('benchmarks'),settings=settings,reports=view['reports'],period=view['period'])
-        composition_html=compositions(values,missing,budget=budget,spend=raw if not incomplete else None,period_complete=complete_period)
+        composition_html=compositions(values,missing,budget=budget,spend=raw if not incomplete else None,period_complete=complete_period,reports=view['reports'],period=view['period'])
         st.html(composition_html)
         panel_downloads(composition_html,'composition_'+str(currency))
     st.caption('訂位為各平台回報，兩平台可能重複歸因。')
     # One persistent navigation, and one detail disclosure per platform.
     from mori.giveaway_ui import render_giveaway_panel
-    render_giveaway_panel(shown,complete=not incomplete,key='overview_giveaway_panel')
+    render_giveaway_panel(shown,complete=not incomplete,key='overview_giveaway_panel',reports=view['reports'],period=view['period'])
     st.markdown('## 平台成效')
     platform = 'all'
     for currency, values in shown.groupby('currency'):
         if shown.currency.nunique()>1 and currency!='TWD':
             st.subheader(currency)
-        total=metrics(values,cash,cfg)['spend']
+        total=metrics(values,cash,cfg,reports=view['reports'],period=view['period'])['spend']
         lanes=st.columns(2,gap='medium')
         for lane,p,label in zip(lanes,('meta','google'),('Meta','Google Ads')):
             with lane, st.container(key='overview_lane_'+p+'_'+str(currency)):
@@ -315,7 +316,7 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
                 if part.empty or {k for k in relevant if account_by_key[k]['platform']==p}-loaded:
                     st.info(label+' 本期沒有可用的完整資料。')
                     continue
-                m=metrics(part,cash,cfg)
+                m=metrics(part,cash,cfg,reports=view['reports'],period=view['period'])
                 st.html(platform_card(label,p,m,divide(m['spend']*100,total)))
                 st.markdown('#### '+('四大核心效益' if p=='meta' else '搜尋與 PMAX'))
                 render_effects(values,p,view['reports'],view['period'],cash,cfg)
@@ -341,10 +342,10 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
     if group:
         basis_period=(max(basis_period[0],min(p['start'] for p in group['plans'])),min(basis_period[1],max(p['end'] for p in group['plans'])))
     basis_period=(basis_period[0],min(basis_period[1],datetime.fromisoformat(view['at']).astimezone(TAIPEI).date().isoformat()))
-    observed=basic_demand_rows(shown,basis_period,cash,cfg)
+    observed=basic_demand_rows(shown,basis_period,cash,cfg,reports=view['reports'])
     if not incomplete:
         for currency,values in shown.groupby('currency'):
-            rows=basic_demand_rows(values,basis_period,cash,cfg)
+            rows=basic_demand_rows(values,basis_period,cash,cfg,reports=view['reports'])
             if shown.currency.nunique()>1 and currency!='TWD': st.subheader(currency)
             st.html('<div class="mori-basic-grid">'+''.join(basic_card(row) for row in rows)+'</div>')
         st.caption('既有需求的投放實績；每日平均含未投放日，這不是預算上限預測。')
