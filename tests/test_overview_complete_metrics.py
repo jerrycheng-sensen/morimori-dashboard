@@ -1,4 +1,5 @@
 from decimal import Decimal
+from period_fixtures import with_period_audit
 
 import pandas as pd
 
@@ -22,7 +23,9 @@ def test_click_bases_are_separate_and_costs_use_weighted_totals():
     m = metrics(sample())
     assert m['cpa'] == 80 and m['cpc'] == Decimal(400) / 30
     assert m['all_cpc'] == Decimal(400) / 60 and m['outbound_cpc'] == Decimal(400) / 15
-    row = performance_rows(sample(), [], ('2026-10-01', '2026-10-02'))[0]
+    period=('2026-10-01','2026-10-02')
+    report=with_period_audit({'account_key':'m','rows':sample().to_dict('records')},period)
+    row = performance_rows(sample(), [report], period)[0]
     assert row['購買次數'] == 5 and row['每次成果成本'] == 80
     assert row['CPC（全部點擊）'] != row['CPC（連結點擊）']
 

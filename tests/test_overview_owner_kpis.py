@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from period_fixtures import with_period_audit
 from copy import deepcopy
 import pandas as pd
 import pytest
@@ -71,13 +72,14 @@ from mori.overview_home import render_workspace
 render_workspace(st.session_state.view,['meta','google'],('2026-10-01','2026-10-31'),st.session_state.settings,{}, {'meta':{'platform':'meta'},'google':{'platform':'google'}})
 ''',default_timeout=20)
     data=rows()
-    unrelated={**data.iloc[0].to_dict(),'campaign_name':'別案','ad_name':'別案','spend':9000,'conversions':100}
+    unrelated={**data.iloc[0].to_dict(),'campaign_name':'別案','ad_name':'別案','ad_id':'unrelated','spend':9000,'conversions':100}
     data=pd.concat([data,pd.DataFrame([unrelated])],ignore_index=True)
     app.session_state['settings']=settings()
     app.session_state['overview_query_has_cash']=True
     app.session_state['view']={'reports':[{'account_key':p,'currency':'TWD','rows':data[data.platform==p].to_dict('records')} for p in ['meta','google']],
       'project_id':'festival','keys':['meta','google'],'loaded_keys':['meta','google'],'at':'2026-11-30T10:00:00+08:00',
       'period':('2026-10-01','2026-10-31')}
+    app.session_state['view']['reports']=[with_period_audit(r,app.session_state['view']['period']) for r in app.session_state['view']['reports']]
     app.run();assert not app.exception
     del app.session_state['overview_local_project']
     app.selectbox(key='overview_trend_metric').set_value('bookings').run()

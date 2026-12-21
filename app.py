@@ -83,7 +83,15 @@ def demo_reports(start, end):
                          "campaign_objective": "OUTCOME_SALES" if platform == "meta" else "",
                          "engagements": 300.0 if platform == "meta" else None, "interactions": 200.0 if platform == "google" else None})
         current += timedelta(days=1)
-    return [{"rows": [r for r in rows if r["platform"] == p], "currency": "TWD", "timezone": "Asia/Taipei", "conversion_ready": True} for p in ("meta", "google")]
+    reports = [{"rows": [r for r in rows if r["platform"] == p], "currency": "TWD", "timezone": "Asia/Taipei", "conversion_ready": True} for p in ("meta", "google")]
+    # Demo-only synthetic counterpart, never used for a real API failure.
+    from decimal import Decimal
+    meta = reports[0]
+    cost = sum((Decimal(str(r['spend'])) for r in meta['rows']), Decimal(0))
+    meta['meta_spend_audits'] = [{'since':str(start),'until':str(end),'status':'ready',
+        'currency':'TWD','timezone':'Asia/Taipei','source':'synthetic_demo_only',
+        'rows':[{'ad_id':'ad1','ad_name':'示範廣告','date':str(start),'date_stop':str(end),'spend_raw':str(cost)}]}]
+    return reports
 
 
 demo = str(secret("DEMO_MODE", "false")).lower() == "true"

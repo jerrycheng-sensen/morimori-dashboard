@@ -55,13 +55,14 @@ def project_config(settings,project_id):
 
 def scenario(spend,bookings,platform,cfg):
     cfg=finance_config(cfg);D=lambda key:Decimal(cfg[key])
-    spend=Decimal(str(spend))
-    fee=spend*D('meta_fee' if platform=='meta' else 'google_fee')
-    tax=(spend+fee)*D('vat');cost=spend+fee+tax
+    spend=None if spend is None else Decimal(str(spend))
+    fee=None if spend is None else spend*D('meta_fee' if platform=='meta' else 'google_fee')
+    tax=None if spend is None else (spend+fee)*D('vat');cost=None if spend is None else spend+fee+tax
     revenue=None if bookings is None else Decimal(str(bookings))*D('ticket')*D('party_size')*(1-D('cancel_rate'))
     profit=None
     if revenue is not None and cfg['margin_basis']!='unconfirmed':
-        profit=revenue*D('margin')-(cost if cfg['margin_basis']=='before_ads' else 0)
+        if cfg['margin_basis']=='after_ads':profit=revenue*D('margin')
+        elif cost is not None:profit=revenue*D('margin')-cost
     return {'spend':spend,'bookings':None if bookings is None else Decimal(str(bookings)),
             'fee':fee,'tax':tax,'full_cost':cost,'revenue':revenue,'profit':profit}
 

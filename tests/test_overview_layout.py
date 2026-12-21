@@ -2,6 +2,7 @@
 import base64
 import re
 from decimal import Decimal
+from period_fixtures import with_period_audit
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 import altair as alt
@@ -99,6 +100,7 @@ def test_all_four_hero_metrics_have_platform_shares_and_keep_raw_financial_preci
     view={'reports':[{'account_key':p,'currency':'TWD','rows':[r for r in data if r['platform']==p]} for p in ['meta','google']],
         'project_id':'all','keys':['meta','google'],'loaded_keys':['meta','google'],
         'at':'2026-11-30T10:00:00+08:00','period':('2026-10-01','2026-10-01')}
+    view['reports']=[with_period_audit(r,view['period']) for r in view['reports']]
     original=deepcopy(view)
     app=AppTest.from_string("""
 import streamlit as st

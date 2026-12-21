@@ -127,9 +127,9 @@ def metrics(frame, cash=False, cfg=None, *, reports=None, period=None):
     cost = sum((Decimal(str(r.get('spend_raw') if pd.notna(r.get('spend_raw')) else r['spend'])) *
                 (factor(r['platform'], cfg) if cash else 1) for r in frame.to_dict('records')), Decimal(0))
     spend_basis = 'daily_api_sum'
-    if reports is not None and period is not None and len(period) == 2 and not frame.empty and (frame.platform == 'meta').any():
+    if reports is not None and not frame.empty and (frame.platform == 'meta').any():
         from mori.meta_spend_audit import reconcile
-        audits, _ = reconcile(frame, reports, period)
+        audits, _ = reconcile(frame, reports, period) if period is not None and len(period) == 2 else ([], [])
         if audits and all(a['period_spend'] is not None for a in audits):
             meta_daily = sum((Decimal(a['daily_spend']) for a in audits), Decimal(0))
             meta_period = sum((Decimal(a['period_spend']) for a in audits), Decimal(0))
@@ -137,7 +137,8 @@ def metrics(frame, cash=False, cfg=None, *, reports=None, period=None):
             cost = cost - meta_daily * multiplier + meta_period * multiplier
             spend_basis = 'meta_all_days; google_original_cost'
         else:
-            spend_basis = 'daily_reference_unverified'
+            cost = None
+            spend_basis = 'period_cost_unavailable'
     bookings, clicks, impressions = (known_sum(frame, k) for k in ('conversions', 'clicks', 'impressions'))
     from mori.interaction_metrics import interaction_total
     landing, engagement = known_sum(frame, 'landing_views'), interaction_total(frame)
@@ -145,7 +146,7 @@ def metrics(frame, cash=False, cfg=None, *, reports=None, period=None):
     all_clicks = known_sum(frame, 'all_clicks')
     return {'spend': cost, 'spend_basis': spend_basis, 'bookings': bookings, 'cpa': divide(cost, bookings),
             'clicks': clicks, 'impressions': impressions, 'landing': landing, 'engagement': engagement,
-            'cpc': divide(cost, clicks), 'cpm': divide(cost * 1000, impressions),
+            'cpc': divide(cost, clicks), 'cpm': divide(None if cost is None else cost * 1000, impressions),
             'ctr': divide(clicks, impressions), 'landing_cost': divide(cost, landing),
             'outbound_clicks': outbound, 'outbound_ctr': divide(outbound, impressions),
             'landing_rate': divide(landing, clicks), 'cpe': divide(cost, engagement),
