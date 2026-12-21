@@ -219,6 +219,8 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
         st.warning('更新失敗，保留上次完整快照：'+str(error))
     if incomplete:
         st.error('部分帳號尚未完整讀取，整體投入暫不顯示。已成功的平台仍可查看。')
+    from mori.meta_spend_audit import render as render_meta_spend_audit
+    render_meta_spend_audit(shown, view['reports'], view['period'])
     if st.session_state.get('overview_report_mode') == '地區成效':
         from mori.region_reports import render_regions
         missing_platforms = {account_by_key[k]['platform'] for k in relevant-loaded}
