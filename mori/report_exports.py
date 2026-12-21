@@ -145,6 +145,8 @@ def overview_bundle(frame,settings,selected,period,view,cash=False):
                                    'searchBudgetLostImpressionShare':NA if set(part.channel)=={'PERFORMANCE_MAX'} else item.get('searchBudgetLostImpressionShare')})
     return bundle({'kind':'overview','project_id':selected,'project_name':next((p['project_name'] for p in meta),'全部帳號成效') if selected!='all' else '全部帳號成效',
         'query_start':str(period[0]),'query_end':str(period[1]),'loaded_at':view.get('at'),
+        'source_period':view.get('source_period'),'source_batch':view.get('source_batch'),
+        'booking_source_basis':view.get('booking_source_basis','legacy_independent_window'),
         'detail_cash_mode':cash,'read_complete':not bool(view.get('errors')),
         'money_basis':'metrics are backend spend; full_cost includes fees and tax; rates are fractions',
         'booking_basis':'platform attribution, NOT deduplicated customers',

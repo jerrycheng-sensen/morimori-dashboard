@@ -213,6 +213,8 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
     status = '部分輔助指標待補 · 詳見頁尾' if warnings else '資料已載入'
     st.html('<div class="mori-overview-context"><strong>'+escape(title)+'</strong><span><i class="'+('pending' if warnings else '')+'"></i>'
         +escape(status)+' · 更新 '+escape(updated)+'</span></div>')
+    if view.get('booking_source_basis'):
+        st.caption('訂位共用完整專案日資料（'+updated+' 更新）；切換期間只篩選這份資料，重新讀取歷史數據會將整個專案一起更新。')
     if st.session_state.get('overview_using_snapshot'):
         st.caption('使用保存快照 · '+updated+'；重整及切頁不重查廣告 API。平台可能回補歸因，需更新時請按「重新讀取歷史數據」。')
     for error in view.get('refresh_errors', []):

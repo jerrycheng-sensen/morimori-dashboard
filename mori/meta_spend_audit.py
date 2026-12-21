@@ -152,7 +152,7 @@ def render(frame, reports, period):
     if different and not pending:
         st.caption('Meta 逐日與整段花費有差異：整檔花費與 CPA 已採核對後的整段 API；每日趨勢保留原始值，差異可展開核對。')
     with st.expander('Meta 花費核對｜逐日加總與整段 API', expanded=False):
-        st.caption('比較同一次讀取中相同廣告 ID、幣別、時區及完整期間的兩份 API 回傳；不修改逐日資料、不補差額。')
+        st.caption('比較專案來源中相同廣告 ID、幣別、時區及完整期間的兩份 API 回傳；各自讀取時間列於下方，不修改逐日資料、不補差額。')
         st.caption('總覽、整檔分類／地區及匯出彙總採已核對的整段 API；daily_ads、daily_platform 與每日財務保留原始逐日值。')
         for item in summary:
             if item['period_spend'] is None:
