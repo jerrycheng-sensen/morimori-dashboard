@@ -17,6 +17,8 @@ from mori.vault import resolve_credentials
 def conversion_label(account):
     if account["platform"] == "meta":
         return account.get("meta_action_type") or "未設定"
+    if account.get('google_booking_category') == 'BOOK_APPOINTMENT':
+        return 'Google 預約類別（conversions），與數據總覽／模型一致'
     if account.get("google_conversion_mode") == "primary":
         return "Google 主要轉換（conversions），非保證為訂位"
     return "Google 指定事件（all_conversions）：" + ",".join(account.get("google_action_ids", []))

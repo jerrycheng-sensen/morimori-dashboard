@@ -350,14 +350,19 @@ elif page == "帳號與串接":
         action = existing.get("meta_action_type", "")
         mode = existing.get("google_conversion_mode", "selected")
         action_ids = ",".join(existing.get("google_action_ids", []))
+        booking_category = existing.get('google_booking_category', 'BOOK_APPOINTMENT' if not existing and platform == 'google' else None)
         if platform == "meta":
             action = st.text_input("訂位事件代碼（Meta 購買；尚未查詢可先留空）", action, key="account_action_" + choice)
             st.caption(META_ACTION_GUIDANCE)
         else:
             mode = "selected"
-            st.caption("轉換口徑：只統計指定的訂位事件。請勿同時選入重複追蹤同一筆訂位的事件。")
-            action_ids = st.text_input("訂位轉換動作 ID（數字；多個用逗號分隔）", action_ids, key="account_conversions_" + choice)
-            st.caption(GOOGLE_ACTION_GUIDANCE)
+            if booking_category == 'BOOK_APPOINTMENT':
+                st.caption("轉換口徑：預約類別的「轉換」，與數據總覽、檔期模型及異常巡檢一致。")
+                st.caption("舊轉換事件 ID 保留作歷史設定，不參與目前訂位計算。")
+            else:
+                st.caption("轉換口徑：只統計指定的訂位事件。請勿同時選入重複追蹤同一筆訂位的事件。")
+                action_ids = st.text_input("訂位轉換動作 ID（數字；多個用逗號分隔）", action_ids, key="account_conversions_" + choice)
+                st.caption(GOOGLE_ACTION_GUIDANCE)
         if st.form_submit_button("更新此帳號" if existing else "新增帳號"):
             if not name.strip():
                 st.error("請填寫帳號名稱。")
@@ -367,6 +372,8 @@ elif page == "帳號與串接":
                 account = {"key": existing.get("key", uuid.uuid4().hex[:12]), "name": name.strip(), "platform": platform,
                            "account_id": aid.replace("-", "").strip(), "meta_action_type": action.strip(),
                            "google_conversion_mode": mode, "google_action_ids": [x.strip() for x in action_ids.split(",") if x.strip()]}
+                if platform == 'google' and booking_category:
+                    account['google_booking_category'] = booking_category
                 try:
                     updated = save_account(settings, account)
                 except AppError as exc:

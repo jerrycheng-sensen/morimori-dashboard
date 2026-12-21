@@ -13,7 +13,8 @@ def account_label(account):
     if account["platform"] == "meta":
         event = account.get("meta_action_type") or "未設定訂位事件"
     else:
-        event = ",".join(account.get("google_action_ids", [])) or "未設定訂位事件"
+        event = ('預約類別（轉換）' if account.get('google_booking_category') == 'BOOK_APPOINTMENT'
+                 else ",".join(account.get("google_action_ids", [])) or "未設定訂位事件")
     return f'{account["name"]}｜{platform}｜{account["account_id"]}｜{event}｜識別碼 {account["key"]}'
 
 
