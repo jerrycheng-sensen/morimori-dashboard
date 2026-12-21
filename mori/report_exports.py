@@ -130,6 +130,8 @@ def overview_bundle(frame,settings,selected,period,view,cash=False):
     fin=financial_summary(frame,settings,selected,period)
     from mori.giveaway_metrics import giveaway_summary,RULE as GIVEAWAY_RULE
     records=ad_rows(frame,selected if selected!='all' else None)
+    from mori.meta_spend_audit import reconcile
+    meta_spend_audit, meta_spend_audit_ads = reconcile(frame, view.get('reports', []), period)
     share_rows=[]
     for report in view.get('reports',[]):
         for key in ('search_metrics','share_period_metrics'):
@@ -147,8 +149,10 @@ def overview_bundle(frame,settings,selected,period,view,cash=False):
         'money_basis':'metrics are backend spend; full_cost includes fees and tax; rates are fractions',
         'booking_basis':'platform attribution, NOT deduplicated customers',
         'number_encoding':'raw unrounded values; Decimal and API raw numerics are exact decimal strings; null=missing; N/A=not applicable',
-        'interaction_basis':'Meta reactions + comments + shares + saves; Google N/A','giveaway_rule':GIVEAWAY_RULE},
+        'interaction_basis':'Meta reactions + comments + shares + saves; Google N/A','giveaway_rule':GIVEAWAY_RULE,
+        'meta_spend_basis':'daily_api_sum; compare meta_spend_audit with all_days API; raw daily rows unchanged'},
         {'project_settings':meta,'platform_windows':windows,'daily_ads':records,
+         'meta_spend_audit':meta_spend_audit,'meta_spend_audit_ads':meta_spend_audit_ads,
          'daily_platform':metric_rows(work,('date','platform')),'activity_summary':metric_rows(work,('platform','activity_type')),
          'platform_summary':metric_rows(work,('platform',)), 'combined_summary':metric_rows(work),
          'finance_daily':fin['rows'],'google_search_shares':share_rows,'giveaway_cpe':giveaway_summary(frame),

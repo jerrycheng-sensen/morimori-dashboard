@@ -1,13 +1,15 @@
 """Explicit refresh boundary; render/filter functions never call a provider."""
 from decimal import Decimal
+from datetime import datetime
 
-from mori.core import AppError
+from mori.core import AppError, TAIPEI
 from mori.overview_data import activity_type, strategy, project_groups, project_slice
 
 
 def fetch_overview_account(account, provider, start, end, settings, selected='all'):
     import pandas as pd
-    report = {**provider.fetch_overview(account, start, end), 'account_key': account['key']}
+    read_started = datetime.now(TAIPEI).isoformat(timespec='seconds')
+    report = {**provider.fetch_overview(account, start, end), 'account_key': account['key'], 'read_started_at': read_started}
     if account['platform'] == 'google':
         catalog = {str(e['id']): e.get('name', '') for e in report.get('event_catalog', [])}
         events = {}
@@ -24,6 +26,11 @@ def fetch_overview_account(account, provider, start, end, settings, selected='al
     if frame.empty:
         return report
     groups = project_groups(settings, [account['key']])
+    from mori.meta_spend_audit import collect
+    audit_windows = {(str(start), str(end))}
+    if selected in groups:
+        audit_windows.update((max(str(start), p['start']), min(str(end), p['end'])) for p in groups[selected]['plans'])
+    collect(report, account, provider, audit_windows)
     if selected != 'all' and selected in groups:
         group = groups[selected]
         # Exact reach is only valid for one shared account/date scope.
