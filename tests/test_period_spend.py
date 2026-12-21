@@ -72,8 +72,10 @@ def test_regions_platform_switch_and_export_summaries_share_the_period_total():
 def test_snapshot_without_audit_stays_explicitly_unverified_not_fabricated():
     frame,reports,_=data(); reports[0].pop('meta_spend_audits')
     result=metrics(frame,reports=reports,period=PERIOD)
-    assert result['spend_basis']=='daily_reference_unverified'
-    assert result['spend']==D('235647.532064')
+    assert result['spend_basis']=='period_cost_unavailable'
+    assert result['spend'] is None
+    assert result['cpa'] is None and result['cpm'] is None
+    assert result['bookings']==D('7548.65')
 
 
 def test_actual_main_hero_uses_period_spend_and_keeps_session_snapshot_unchanged():
@@ -93,3 +95,32 @@ render_workspace(st.session_state.view,['m','g'],('2026-09-29','2026-11-18'),{},
     assert '$235,645' in hero and '$235,647' not in hero
     assert 'Meta 整段 API 已核對' in hero
     assert app.session_state.view==original
+
+
+def test_failed_period_read_hides_costs_in_ui_exports_and_before_ad_profit():
+    from streamlit.testing.v1 import AppTest
+    frame,reports,view=data()
+    reports[0].pop('meta_spend_audits')
+    after=financial_summary(frame,{},'all',PERIOD,reports=reports)
+    assert after['total']['spend'] is None and after['total']['full_cost'] is None
+    assert after['total']['bookings']==D('7548.65')
+    before=financial_summary(frame,{'overview_economics':{'all':{'margin_basis':'before_ads'}}},'all',PERIOD,reports=reports)
+    assert before['total']['profit'] is None
+    bundle=overview_bundle(frame,{},'all',PERIOD,view)
+    assert bundle['tables']['combined_summary'][0]['spend'] is None
+    meta=next(r for r in bundle['tables']['platform_summary'] if r['platform']=='meta')
+    google=next(r for r in bundle['tables']['platform_summary'] if r['platform']=='google')
+    assert meta['spend'] is None and meta['cpa'] is None
+    assert google['spend']=='143479.532064'
+    app=AppTest.from_string('''
+import streamlit as st
+from mori.overview_home import render_workspace
+render_workspace(st.session_state.view,['m','g'],('2026-09-29','2026-11-18'),{}, {},
+    {'m':{'platform':'meta'},'g':{'platform':'google'}})
+''')
+    app.session_state.view=view
+    app.run()
+    assert not app.exception and app.warning
+    hero=''.join(e.proto.body for e in app.get('html') if 'mori-stat-grid' in e.proto.body)
+    assert '$92,168' not in hero and '$92,166' not in hero
+    assert '$143,479' in hero and '2,173' in hero

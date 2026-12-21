@@ -150,7 +150,7 @@ def overview_bundle(frame,settings,selected,period,view,cash=False):
         'booking_basis':'platform attribution, NOT deduplicated customers',
         'number_encoding':'raw unrounded values; Decimal and API raw numerics are exact decimal strings; null=missing; N/A=not applicable',
         'interaction_basis':'Meta reactions + comments + shares + saves; Google N/A','giveaway_rule':GIVEAWAY_RULE,
-        'meta_spend_basis':'period summaries use verified Meta all_days; unverified uses labelled daily reference; daily tables retain raw daily API'},
+        'meta_spend_basis':'period summaries use verified Meta all_days; unverified period costs are null; daily tables retain raw daily API'},
         {'project_settings':meta,'platform_windows':windows,'daily_ads':records,
          'meta_spend_audit':meta_spend_audit,'meta_spend_audit_ads':meta_spend_audit_ads,
          'daily_platform':metric_rows(work,('date','platform')),'activity_summary':metric_rows(work,('platform','activity_type'),reports=view.get('reports',[]),period=period),

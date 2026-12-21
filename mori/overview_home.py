@@ -127,7 +127,7 @@ def render_effects(frame,platform,reports,period,cash,cfg):
             items.append(('訂位／點擊',number(None if m['booking_click_rate'] is None else m['booking_click_rate']*100,2)+'%' if m['booking_click_rate'] is not None else '—','預約類別轉換率'))
         if platform=='meta' and kind=='互動':
             items.insert(0,('每次互動成本',money_text(m['cpe']),'花費 ÷ 互動次數'))
-        cards.append(outcome_card(kind,label,value,divide(m['spend']*100,total['spend']),items))
+        cards.append(outcome_card(kind,label,value,divide(None if m['spend'] is None else m['spend']*100,total['spend']),items))
     st.html('<div class="mori-effects-grid">'+''.join(cards)+'</div>')
     st.caption('每類廣告均保留花費、曝光、點擊與訂位；占比的分母為本平台同專案、同期間的總量。觸及不相加，缺值不當成零。')
 
@@ -265,7 +265,7 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
         booking_rows=[(p,label,whole(None if missing[p] else raw_data[p]['bookings']),'CPA '+whole_cash(None if missing[p] else raw_data[p]['cpa'])) for p,label,_ in platforms]
         def finance_rows(field):
             return [(p,label,whole_cash(None if missing[p] else finance['platforms'][p][field]),'歸因試算') for p,label,_ in platforms]
-        spend_note = ('Meta 整段 API 已核對' if raw_data['meta'].get('spend_basis') == 'meta_all_days; google_original_cost' else 'Meta 逐日參考，整段待核對') if not values[values.platform=='meta'].empty else 'Google Ads 原始花費'
+        spend_note = ('Meta 整段 API 已核對' if raw_data['meta'].get('spend_basis') == 'meta_all_days; google_original_cost' else 'Meta 整段資料未取得，金額暫不顯示') if not values[values.platform=='meta'].empty else 'Google Ads 原始花費'
         cards=[kpi('廣告花費',None if incomplete else raw,spend_note,monetary=True,rows=spend_rows,split=split('spend')),
                kpi('廣告訂位',None if incomplete else f['bookings'],'',integer=True,rows=booking_rows,split=split('bookings')),
                kpi('預估營收',None if incomplete else f['revenue'],revenue_note,monetary=True,integer=True,rows=finance_rows('revenue'),split=split('revenue')),
@@ -317,7 +317,7 @@ def render_workspace(view, keys, period, settings, names, account_by_key, save_s
                     st.info(label+' 本期沒有可用的完整資料。')
                     continue
                 m=metrics(part,cash,cfg,reports=view['reports'],period=view['period'])
-                st.html(platform_card(label,p,m,divide(m['spend']*100,total)))
+                st.html(platform_card(label,p,m,divide(None if m['spend'] is None else m['spend']*100,total)))
                 st.markdown('#### '+('四大核心效益' if p=='meta' else '搜尋與 PMAX'))
                 render_effects(values,p,view['reports'],view['period'],cash,cfg)
                 with st.expander(label+' 完整指標與廣告明細', key='overview_details_'+p+'_'+str(currency), on_change='rerun') as detail_panel:

@@ -103,7 +103,7 @@ render(st.session_state.frame, st.session_state.reports, ('2026-09-29','2026-11-
 ''')
     app.session_state.frame = frame; app.session_state.reports = [report]
     app.run()
-    assert not app.exception and app.warning
+    assert not app.exception and not app.warning
     assert any('$92,168' in m.value and '$92,166' in m.value for m in app.markdown)
     assert app.dataframe and not app.expander[0].proto.expanded
 

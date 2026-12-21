@@ -111,6 +111,7 @@
     "requirements-runner.txt",
     "requirements.txt",
     "tests/interface_motion.test.mjs",
+    "tests/period_fixtures.py",
     "tests/test_account_funding.py",
     "tests/test_accounts.py",
     "tests/test_app.py",

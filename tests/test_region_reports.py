@@ -1,5 +1,6 @@
 """Region attribution conserves totals and never substitutes another name field."""
 from decimal import Decimal
+from period_fixtures import with_period_audit
 import json
 import pandas as pd
 import pytest
@@ -73,7 +74,8 @@ def test_currencies_and_mapping_dedup_are_isolated():
 def test_export_includes_classified_details_exact_daily_summary_and_safe_fields():
     from mori.report_exports import csv_bytes, xlsx_bytes, json_bytes
     f=pd.DataFrame([row(name='桃園 user@example.com',spend_raw='100.123456789',conversion_raw='2.25')])
-    report=region_bundle(f,{},'all',('2026-10-01','2026-10-01'),{'keys':['meta'],'at':'now'})
+    source=with_period_audit({'rows':f.to_dict('records')},('2026-10-01','2026-10-01'))
+    report=region_bundle(f,{},'all',('2026-10-01','2026-10-01'),{'keys':['meta'],'at':'now','reports':[source]})
     assert report['metadata']['region_read_complete']
     assert report['tables']['daily_ads'][0]['region']=='桃園'
     exact=next(r for r in report['tables']['regional_summary'] if r['region']=='桃園')

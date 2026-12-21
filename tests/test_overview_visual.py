@@ -1,4 +1,5 @@
 from decimal import Decimal
+from period_fixtures import with_period_audit
 
 import pandas as pd
 import pytest
@@ -25,6 +26,7 @@ def test_awareness_table_and_excel_basis_accept_float_reach_from_provider():
     frame = pd.DataFrame(rows)
     reports = [{'account_key':'m','rows':rows,'reach_metrics':[dict(scope='campaign',campaign_id='1',
                 since='2026-10-01',until='2026-10-01',reach=1200.0)]}]
+    reports=[with_period_audit(r,('2026-10-01','2026-10-01')) for r in reports]
     output = performance_rows(frame,reports,('2026-10-01','2026-10-01'))
     assert output[0]['成果'] == 1200.0 and output[0]['每次成果成本'] == Decimal(1)/3
 
