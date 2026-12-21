@@ -145,12 +145,15 @@ def render(frame, reports, period):
     summary, rows = reconcile(frame, reports, period)
     if not summary:
         return
+    pending = any(s['period_spend'] is None for s in summary)
+    if pending:
+        st.warning('部分 Meta 整段花費尚未取得完整核對資料，目前列示逐日參考值，尚未與後台整段一致；請按「重新讀取歷史數據」。')
     different = [s for s in summary if s.get('differing_ads', 0)]
-    if different:
-        st.warning('Meta 花費核對發現逐日／整段差異。總覽與趨勢目前採逐日原始值；請展開核對明細，勿直接當作後台整段總額。')
+    if different and not pending:
+        st.warning('Meta 逐日與整段花費有差異：整檔花費與 CPA 已採核對後的整段 API；每日趨勢保留原始值，差異可展開核對。')
     with st.expander('Meta 花費核對｜逐日加總與整段 API', expanded=False):
         st.caption('比較同一次讀取中相同廣告 ID、幣別、時區及完整期間的兩份 API 回傳；不修改逐日資料、不補差額。')
-        st.caption('總覽與 daily_ads 報表採逐日花費加總；meta_spend_audit／meta_spend_audit_ads 表保留整段金額及差異。')
+        st.caption('總覽、整檔分類／地區及匯出彙總採已核對的整段 API；daily_ads、daily_platform 與每日財務保留原始逐日值。')
         for item in summary:
             if item['period_spend'] is None:
                 st.info(item.get('issue', '尚未核對。'))

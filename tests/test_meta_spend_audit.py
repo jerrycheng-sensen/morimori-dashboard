@@ -94,7 +94,8 @@ def test_ui_and_export_keep_daily_values_and_expose_comparison_without_provider_
     view = {'reports': [report], 'keys': ['m'], 'at': '2026-12-21T13:35:20+08:00'}
     bundle = overview_bundle(frame, {}, 'all', PERIOD, view)
     assert bundle['tables']['meta_spend_audit'][0]['difference'] == '2'
-    assert bundle['tables']['platform_summary'][0]['spend'] == '92168'
+    assert bundle['tables']['platform_summary'][0]['spend'] == '92166'
+    assert sum(Decimal(r['spend']) for r in bundle['tables']['daily_ads']) == Decimal('92168')
     app = AppTest.from_string('''
 import streamlit as st
 from mori.meta_spend_audit import render

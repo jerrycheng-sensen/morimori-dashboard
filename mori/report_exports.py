@@ -97,13 +97,13 @@ def precision_frame(frame):
     return frame
 
 
-def metric_rows(frame,keys=()):
+def metric_rows(frame,keys=(),*,reports=None,period=None):
     frame=precision_frame(frame)
     output=[]
     groupby=list(keys)+['currency']
     for group,part in frame.groupby(groupby,dropna=False):
         group=group if isinstance(group,tuple) else (group,)
-        prefix=dict(zip(groupby,group));m=metrics(part)
+        prefix=dict(zip(groupby,group));m=metrics(part,reports=reports,period=period)
         if set(part.platform)=={'google'}:
             for field in ('engagement','cpe','landing','landing_cost','outbound_clicks','outbound_ctr','landing_rate','all_clicks','all_cpc','outbound_cpc'):m[field]=NA
         output.append({**prefix,**m})
@@ -127,7 +127,7 @@ def overview_bundle(frame,settings,selected,period,view,cash=False):
              'paid_first_date':None if issue or part[part.spend>0].empty else str(part[part.spend>0].date.min()),
              'paid_last_date':None if issue or part[part.spend>0].empty else str(part[part.spend>0].date.max())})
     work=frame.copy();work['activity_type']=[activity_type(r) for r in work.to_dict('records')]
-    fin=financial_summary(frame,settings,selected,period)
+    fin=financial_summary(frame,settings,selected,period,reports=view.get('reports',[]))
     from mori.giveaway_metrics import giveaway_summary,RULE as GIVEAWAY_RULE
     records=ad_rows(frame,selected if selected!='all' else None)
     from mori.meta_spend_audit import reconcile
@@ -150,14 +150,14 @@ def overview_bundle(frame,settings,selected,period,view,cash=False):
         'booking_basis':'platform attribution, NOT deduplicated customers',
         'number_encoding':'raw unrounded values; Decimal and API raw numerics are exact decimal strings; null=missing; N/A=not applicable',
         'interaction_basis':'Meta reactions + comments + shares + saves; Google N/A','giveaway_rule':GIVEAWAY_RULE,
-        'meta_spend_basis':'daily_api_sum; compare meta_spend_audit with all_days API; raw daily rows unchanged'},
+        'meta_spend_basis':'period summaries use verified Meta all_days; unverified uses labelled daily reference; daily tables retain raw daily API'},
         {'project_settings':meta,'platform_windows':windows,'daily_ads':records,
          'meta_spend_audit':meta_spend_audit,'meta_spend_audit_ads':meta_spend_audit_ads,
-         'daily_platform':metric_rows(work,('date','platform')),'activity_summary':metric_rows(work,('platform','activity_type')),
-         'platform_summary':metric_rows(work,('platform',)), 'combined_summary':metric_rows(work),
-         'finance_daily':fin['rows'],'google_search_shares':share_rows,'giveaway_cpe':giveaway_summary(frame),
+         'daily_platform':metric_rows(work,('date','platform')),'activity_summary':metric_rows(work,('platform','activity_type'),reports=view.get('reports',[]),period=period),
+         'platform_summary':metric_rows(work,('platform',),reports=view.get('reports',[]),period=period), 'combined_summary':metric_rows(work,reports=view.get('reports',[]),period=period),
+         'finance_daily':fin['rows'],'finance_period':fin['period_rows'],'google_search_shares':share_rows,'giveaway_cpe':giveaway_summary(frame,reports=view.get('reports',[]),period=period),
          'effective_economics':[{'project_id':gid,**economics(settings,gid)} for gid in fin['configs']],
-         'basic_demand':basic_demand_rows(frame,period),
+         'basic_demand':basic_demand_rows(frame,period,reports=view.get('reports',[])),
          'current_budget_settings':budget_settings(frame,view.get('reports',[]))})
 
 

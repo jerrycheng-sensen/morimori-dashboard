@@ -4,8 +4,8 @@ from mori.giveaway_metrics import giveaway_summary
 from mori.category_presenter import giveaway_cards
 
 
-def render_giveaway_panel(frame,scope='all',complete=True,key='project_giveaway'):
-    rows=giveaway_summary(frame)
+def render_giveaway_panel(frame,scope='all',complete=True,key='project_giveaway',*,reports=None,period=None):
+    rows=giveaway_summary(frame,reports=reports,period=period)
     if not rows:return
     with st.container(key=key):
         st.html('<div class="mori-bench-section-head"><h3>抽獎文對互動成本的影響</h3><p>僅 Meta · 依廣告名稱是否含「抽獎」辨識</p></div>')

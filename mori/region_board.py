@@ -10,14 +10,14 @@ from mori.region_reports import summaries, REGION_ORDER
 PLATFORMS = {'雙平台': None, 'Meta': 'meta', 'Google': 'google'}
 
 
-def scope_rows(frame, choice='雙平台', missing_platforms=(), prepared=None):
-    combined, platforms = prepared if prepared is not None else summaries(frame, missing_platforms)
+def scope_rows(frame, choice='雙平台', missing_platforms=(), prepared=None, *, reports=None, period=None):
+    combined, platforms = prepared if prepared is not None else summaries(frame, missing_platforms, reports=reports, period=period)
     platform = PLATFORMS[choice]
     if platform is None:
         return combined
     from mori.report_exports import precision_frame
     work = precision_frame(frame[frame.platform == platform])
-    totals = {currency: metrics(rows) for currency, rows in work.groupby('currency')}
+    totals = {currency: metrics(rows,reports=reports,period=period) for currency, rows in work.groupby('currency')}
     result = []
     for item in platforms:
         if item['platform'] != platform:

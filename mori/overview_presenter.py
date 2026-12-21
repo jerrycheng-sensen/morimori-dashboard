@@ -165,9 +165,9 @@ def composition_card(title, slices, *, monetary=False):
             '<div class="mori-composition-body">'+ring_html(title,slices)+'<div class="mori-composition-legend">'+legend+'</div></div></article>')
 
 
-def compositions(frame, missing, *, budget=None, spend=None, period_complete=False):
+def compositions(frame, missing, *, budget=None, spend=None, period_complete=False, reports=None, period=None):
     from mori.overview_data import metrics,activity_type
-    data={p:metrics(frame[frame.platform==p]) for p in ('meta','google')}
+    data={p:metrics(frame[frame.platform==p],reports=reports,period=period) for p in ('meta','google')}
     def platform_slices(field):
         return [(label,None if missing[p] else data[p][field],color) for p,label,color in
                 [('meta','Meta','#0866FF'),('google','Google Ads','#D99A00')]]
