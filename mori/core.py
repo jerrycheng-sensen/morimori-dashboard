@@ -42,6 +42,8 @@ def validate_settings(data):
             raise AppError("不支援的廣告平台。")
         if not re.fullmatch(r"(?:act_)?[0-9]+", str(account.get("account_id", ""))):
             raise AppError("廣告帳號 ID 格式不正確，Google 請移除連字號。")
+        if account.get('google_booking_category') not in (None, 'BOOK_APPOINTMENT'):
+            raise AppError('Google 預約類別設定不正確。')
         if account.get("google_conversion_mode", "selected") not in ("selected", "primary"):
             raise AppError("Google 轉換口徑不正確。")
         if any(not str(x).isdigit() for x in account.get("google_action_ids", [])):
@@ -141,7 +143,8 @@ def validate_settings(data):
 def conversion_ready(account):
     if account["platform"] == "meta":
         return bool(account.get("meta_action_type", "").strip())
-    return (account.get("google_conversion_mode") == "primary"
+    return (account.get("google_booking_category") == "BOOK_APPOINTMENT"
+            or account.get("google_conversion_mode") == "primary"
             or bool(account.get("google_action_ids")))
 
 

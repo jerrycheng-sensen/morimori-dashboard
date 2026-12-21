@@ -35,8 +35,16 @@ def test_masked_form_saves_applies_and_platform_fields_switch():
         assert not any('訂位轉換動作 ID' in w.label for w in at.text_input)
         at.selectbox(key='account_platform_new').set_value('google').run()
         assert not at.exception
-        assert any('訂位轉換動作 ID' in w.label for w in at.text_input)
+        assert not any('訂位轉換動作 ID' in w.label for w in at.text_input)
+        assert any('預約類別的「轉換」' in w.value for w in at.caption)
         assert not any('訂位事件代碼' in w.label for w in at.text_input)
+        at.text_input(key='account_name_new').set_value('Synthetic Google')
+        at.text_input(key='account_id_new').set_value('123456')
+        next(b for b in at.button if b.label == '新增帳號').click().run()
+        assert not at.exception
+        account = saved['settings.json']['accounts'][0]
+        assert account['google_booking_category'] == 'BOOK_APPOINTMENT'
+        assert account['google_action_ids'] == []
 
 
 def test_first_use_generates_one_stable_key_and_unlocks_after_deployment_setup():
