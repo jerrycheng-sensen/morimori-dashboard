@@ -27,6 +27,15 @@ def project_view(view, requested, source_period):
     return result
 
 
+def cache_period(settings, keys, selected, source_period):
+    """Rolling snapshots keep one stable key; only explicit refresh advances it."""
+    group = project_groups(settings, keys).get(selected) if selected != 'all' else None
+    if group and group['group'].get('reporting', {}).get('mode') == 'rolling':
+        from mori.observation import policy
+        return source_period[0], date.fromisoformat(policy(group['group'])['flight_end'])
+    return source_period
+
+
 def ensure_period_costs(view, settings, selected, accounts, provider_for, requested):
     """Explicit-read-only: cost requests never replace the cohort's booking rows."""
     from mori.meta_spend_audit import collect

@@ -231,16 +231,17 @@ if page == "數據總覽":
             overview_project_id = st.session_state.get('overview_query_project', 'all')
             snapshot_context = hashlib.sha256(json.dumps([creds, str(secret('STATE_REPO')), str(secret('STATE_BRANCH'))],sort_keys=True).encode()).hexdigest()
             snapshots = SnapshotCache(None if demo else store, st.session_state.setdefault('overview_snapshot_memory', {}))
-            from mori.overview_consistency import VERSION as COHORT_VERSION, project_period, project_view, ensure_period_costs
+            from mori.overview_consistency import VERSION as COHORT_VERSION, project_period, project_view, ensure_period_costs, cache_period
             source_period = project_period(settings, keys, overview_project_id, datetime.now(TAIPEI).date())
             read_period = source_period or period
             scope_context = snapshot_context + ('|' + COHORT_VERSION if source_period else '')
-            scope = snapshot_key(settings,keys,read_period,overview_project_id,scope_context) if len(period)==2 and keys else None
+            snapshot_period = cache_period(settings, keys, overview_project_id, read_period) if source_period else read_period
+            scope = snapshot_key(settings,keys,snapshot_period,overview_project_id,scope_context) if len(period)==2 and keys else None
             cached_view = snapshots.get(scope) if scope else None
             force_refresh = st.session_state.get('overview_force_refresh_requested', False)
             st.session_state.overview_using_snapshot = bool(cached_view)
             if cached_view:
-                cached_view = project_view(cached_view, period, source_period) if source_period else cached_view
+                cached_view = project_view(cached_view, period, cached_view.get('source_period') or source_period) if source_period else cached_view
                 if source_period: cached_view['cohort_scope'] = scope
                 cached_view['period'] = tuple(cached_view['period'])
                 cached_view['previous_period'] = tuple(cached_view.get('previous_period', ()))
@@ -647,4 +648,5 @@ elif page == "執行紀錄":
                 st.rerun()
             except AppError as exc:
                 st.error(str(exc))
+
 

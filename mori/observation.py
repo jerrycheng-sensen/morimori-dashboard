@@ -104,6 +104,9 @@ def render(settings, selected, view, save_settings=None):
     if group is None or not group.get('start') or not group.get('end'):
         return
     p = policy(group)
+    if p['mode'] == 'rolling' and view.get('source_period'):
+        st.caption('這份專案快照觀察至 ' + str(view['source_period'][1]) +
+                   '；持續觀察採手動更新，重整、切頁或隔日開啟仍沿用同一批資料。')
     with st.expander('歸因回補與專案累積', expanded=False):
         st.caption('上方主數字依目前查詢日期呈現；下表使用完整專案快照。平台更正也可能回補到原日期，並非全部出現在檔期後。')
         values = summary(settings, selected, view)

@@ -8,7 +8,8 @@ import pytest
 from mori.core import AppError
 from mori.observation import policy, validate, summary, render
 from mori.overview_data import project_slice, metrics
-from mori.overview_consistency import project_period
+from mori.overview_consistency import project_period, project_view, cache_period
+from mori.overview_snapshots import snapshot_key
 from mori.report_exports import overview_bundle
 
 
@@ -103,3 +104,16 @@ render(st.session_state.cfg, 'p', st.session_state.view, save)
     assert not app.exception
     next(b for b in app.button if b.label=='儲存認列設定').click().run()
     assert not app.exception and app.session_state.saved['project_groups'][0]['reporting']['mode']=='rolling'
+
+
+def test_rolling_snapshot_key_survives_next_day_and_preserves_actual_read_coverage():
+    s,_,view=data()
+    first=project_period(s,['m'],'p',date(2026,12,22))
+    next_day=project_period(s,['m'],'p',date(2026,12,23))
+    assert first != next_day
+    a=snapshot_key(s,['m'],cache_period(s,['m'],'p',first),'p','observation')
+    b=snapshot_key(s,['m'],cache_period(s,['m'],'p',next_day),'p','observation')
+    assert a==b
+    shown=project_view(view,('2026-10-01','2026-11-30'),view['source_period'])
+    assert shown['source_period']==('2026-09-29','2026-12-22')
+    assert shown['at']==view['at']
