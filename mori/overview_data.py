@@ -47,6 +47,13 @@ def strategy(row):
     return '品牌核心' if '核心' in text else '品牌／待細分'
 
 
+def reporting_end(plan, settings=None):
+    """Observation end can outlive planned delivery; never edit budget dates."""
+    from mori.observation import reporting_plan
+    observed = reporting_plan(plan, settings)
+    return max(plan['end'], observed.get('report_end') or plan['end'])
+
+
 def project_groups(settings, keys=None):
     names = {g['id']: g for g in settings.get('project_groups', [])}
     result = {}
@@ -56,7 +63,8 @@ def project_groups(settings, keys=None):
         gid = plan.get('group_id') or 'plan:' + plan['id']
         item = result.setdefault(gid, {'id': gid, 'name': names.get(gid, plan)['name'],
                                      'plans': [], 'group': names.get(gid, plan)})
-        item['plans'].append(plan)
+        from mori.observation import reporting_plan
+        item['plans'].append(reporting_plan(plan, settings))
     return result
 
 
@@ -64,12 +72,27 @@ def project_slice(frame, plans, period, settings=None):
     selected = set()
     overrides = {}
     for plan in plans:
-        start, end = max(str(period[0]), plan['start']), min(str(period[1]), plan['end'])
+        from mori.observation import reporting_plan, unit, has_delivery
+        plan = reporting_plan(plan, settings)
+        start, end = max(str(period[0]), plan['start']), min(str(period[1]), reporting_end(plan, settings))
         if start > end:
             continue
         rows = frame[(frame.account_key == plan['account_key']) &
                      (frame.date.astype(str) >= start) & (frame.date.astype(str) <= end)]
+        flight_end = plan.get('flight_end') or end
+        eligible = None
+        # Meta project names are the user's attribution boundary. Do not add
+        # delivery/old-ID restrictions that discard valid matching purchases.
+        if end > flight_end and not (rows.platform == 'meta').all():
+            anchors = frame[(frame.account_key == plan['account_key']) &
+                            (frame.date.astype(str) >= plan['start']) & (frame.date.astype(str) <= flight_end)]
+            eligible = {unit(r) for r in anchors.to_dict('records') if verified_match(plan,r) is True and unit(r) is not None}
+            tail = rows[rows.date.astype(str) > flight_end]
+            if any(unit(r) in eligible and has_delivery(r) for r in tail.to_dict('records')):
+                return frame.iloc[:0], '檔期後原廣告仍有投放，無法把後續成果全部視為回補；請拆分專案或固定觀察期間。'
         for index, row in rows.iterrows():
+            if str(row['date']) > flight_end and eligible is not None and unit(row) not in eligible:
+                continue
             # A campaign total cannot substitute for a matched ad/asset-group.
             if row.platform == 'google' and (plan.get('assigned_units') or
                     any(c['field'] != 'campaign_name' for c in conditions(plan))):

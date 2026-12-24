@@ -65,7 +65,10 @@ def project_metadata(settings,gids=None):
             a=accounts.get(p['account_key'],{})
             output.append({'project_id':gid,'project_name':g['name'],'category':project_type(g['group']),
                 'plan_id':p['id'],'plan_name':p['name'],'account_key':p['account_key'],'platform':a.get('platform'),
-                'planned_start':p['start'],'planned_end':p['end'],'match_mode':p.get('match_mode','all'),
+                'planned_start':p['start'],'planned_end':p['end'],
+                'flight_start':p.get('flight_start'),'flight_end':p.get('flight_end'),
+                'observation_end':p.get('report_end'),'observation_mode':p.get('reporting_mode','fixed'),
+                'match_mode':p.get('match_mode','all'),
                 'conditions':[{'field':r['field'],'text':r['text']} for r in conditions(p)],
                 'assigned_units':[{k:u.get(k) for k in ('kind','id','campaign_id','adset_id')} for u in p.get('assigned_units',[])],
                 **economics(settings,gid)})
@@ -132,6 +135,8 @@ def overview_bundle(frame,settings,selected,period,view,cash=False):
     records=ad_rows(frame,selected if selected!='all' else None)
     from mori.meta_spend_audit import reconcile
     meta_spend_audit, meta_spend_audit_ads = reconcile(frame, view.get('reports', []), period)
+    from mori.observation import summary as observation_summary
+    observation = observation_summary(settings,selected,view)
     share_rows=[]
     for report in view.get('reports',[]):
         for key in ('search_metrics','share_period_metrics'):
@@ -153,7 +158,7 @@ def overview_bundle(frame,settings,selected,period,view,cash=False):
         'number_encoding':'raw unrounded values; Decimal and API raw numerics are exact decimal strings; null=missing; N/A=not applicable',
         'interaction_basis':'Meta reactions + comments + shares + saves; Google N/A','giveaway_rule':GIVEAWAY_RULE,
         'meta_spend_basis':'period summaries use verified Meta all_days; unverified period costs are null; daily tables retain raw daily API'},
-        {'project_settings':meta,'platform_windows':windows,'daily_ads':records,
+        {'project_settings':meta,'platform_windows':windows,'daily_ads':records,'attribution_observation':observation,
          'meta_spend_audit':meta_spend_audit,'meta_spend_audit_ads':meta_spend_audit_ads,
          'daily_platform':metric_rows(work,('date','platform')),'activity_summary':metric_rows(work,('platform','activity_type'),reports=view.get('reports',[]),period=period),
          'platform_summary':metric_rows(work,('platform',),reports=view.get('reports',[]),period=period), 'combined_summary':metric_rows(work,reports=view.get('reports',[]),period=period),

@@ -28,5 +28,5 @@ def export_signature(settings, selected, period, view, extra=None):
     # A read creates a new immutable session snapshot at view['at']; filters and
     # all settings still participate, including changed finance assumptions.
     return source_signature(settings, view.get('keys', []),
-        json.dumps(['project_daily_cohort_v1', selected, list(map(str, period)), view.get('at'), view.get('errors', []), extra],
+        json.dumps(['project_daily_cohort_v3_observation|meta_zero_cost_actions_v1', selected, list(map(str, period)), view.get('at'), view.get('errors', []), extra],
                    sort_keys=True, default=str))

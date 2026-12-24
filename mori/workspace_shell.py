@@ -52,3 +52,4 @@ def render_workspace_shell(*, demo=False):
             st.caption('「重新載入設定」只更新設定，不等於更新廣告數據。')
             st.caption('系統版本：' + APP_VERSION)
     return page
+

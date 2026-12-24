@@ -161,6 +161,10 @@
     "tests/test_unassigned.py",
     "tests/test_vault.py",
     "tools/check_release.py",
-    "tools/check_runner.py"
+    "tools/check_runner.py",
+    "mori/observation.py",
+    "tests/test_meta_zero_spend_bookings.py",
+    "tests/test_reporting_window.py",
+    "tests/test_observation.py"
   ]
 }

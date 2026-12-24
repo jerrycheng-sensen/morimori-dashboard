@@ -106,7 +106,15 @@ def reconcile(frame, reports, period):
                 if any(str(r['ad_id']) not in source_ids and amount(r) > 0 for r in audit['rows']):
                     continue
                 lookup = {str(r['ad_id']): r for r in audit['rows']}
-                if len(lookup) != len(audit['rows']) or not ids <= set(lookup):
+                if len(lookup) != len(audit['rows']):
+                    continue
+                # A spend-only Insights response can omit ads with no delivery
+                # in this window even though the full-cohort action rows retain
+                # bookings for those ads. Require every daily raw cost for an
+                # omitted ad to be exactly zero; missing/positive costs still
+                # fail. Never synthesize an API row or drop its bookings.
+                missing = ids - set(lookup)
+                if any(amount(r) != 0 for r in selected_rows if str(r['ad_id']) in missing):
                     continue
                 if any(r.get('date') != start or r.get('date_stop') != end for r in lookup.values()):
                     continue
@@ -118,11 +126,15 @@ def reconcile(frame, reports, period):
             ad_details = []
             for identifier in sorted(ids):
                 daily = sum((amount(r) for r in selected_rows if str(r['ad_id']) == identifier), Decimal(0))
-                whole = amount(lookup[identifier])
+                cost_row = lookup.get(identifier)
+                whole = amount(cost_row) if cost_row is not None else Decimal(0)
                 ad_details.append({'account_key': str(key), 'currency': str(currency),
-                    'ad_id': identifier, 'ad_name': lookup[identifier].get('ad_name', ''),
+                    'ad_id': identifier, 'ad_name': cost_row.get('ad_name', '') if cost_row is not None else
+                        next((r.get('ad_name', '') for r in selected_rows if str(r['ad_id']) == identifier), ''),
                     'since': audit['since'], 'until': audit['until'],
                     'daily_spend': str(daily), 'period_spend': str(whole),
+                    'period_spend_basis': 'period_api_row' if cost_row is not None else
+                        'complete_period_cost_response_absent_and_all_daily_costs_zero',
                     'difference': str(daily - whole)})
             total = sum((Decimal(r['period_spend']) for r in ad_details), Decimal(0))
             delta = Decimal(summary['daily_spend']) - total
@@ -130,6 +142,7 @@ def reconcile(frame, reports, period):
             summary.update(period_spend=str(total), difference=str(delta),
                            status='逐日與整段不同' if differing_ads else '一致',
                            differing_ads=differing_ads,
+                           zero_cost_action_ads=sum(r['period_spend_basis'] != 'period_api_row' for r in ad_details),
                            period_read_at=audit.get('read_at'),
                            since=audit['since'], until=audit['until'])
             details.extend(ad_details)
@@ -164,8 +177,13 @@ def render(frame, reports, period):
                      ' ／差額（逐日－整段） ' + money_text(item['difference'], 'meta'))
             st.caption('逐日讀取開始：' + str(item.get('daily_read_started_at') or '未記錄') +
                        '；整段核對讀取：' + str(item.get('period_read_at') or '未記錄'))
+            if item.get('zero_cost_action_ads'):
+                st.caption('另有 ' + str(item['zero_cost_action_ads']) +
+                           ' 則廣告逐日原始花費皆為 0，完整整段花費回傳未列成本列；訂位仍保留，不會因沒有花費而刪除。')
         if rows:
             st.dataframe([{'帳號': r['account_key'], '廣告 ID': r['ad_id'], '廣告名稱': r['ad_name'],
-                           '逐日加總（原始值）': r['daily_spend'], '整段 API（原始值）': r['period_spend'],
+                           '逐日加總（原始值）': r['daily_spend'], '整段核對花費': r['period_spend'],
+                           '成本依據': '整段 API 金額' if r['period_spend_basis'] == 'period_api_row' else
+                               '完整花費回傳無成本列，逐日原始花費皆為 0',
                            '差額（逐日－整段）': r['difference']} for r in rows], hide_index=True, width='stretch')
         st.caption('若兩份 API 金額不同，可確認逐日與整段回傳不一致；僅憑差額仍無法判定 Meta 內部取整、更正或兩次請求之間的更新時差。')
