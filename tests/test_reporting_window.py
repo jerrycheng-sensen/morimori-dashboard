@@ -1,6 +1,7 @@
 """Synthetic regression: bookings after planned delivery remain in observation."""
 from copy import deepcopy
 from datetime import date
+from decimal import Decimal
 import pandas as pd
 
 from mori.overview_consistency import project_period, project_view
@@ -48,4 +49,5 @@ def test_overview_export_keeps_zero_spend_bookings_after_delivery_end():
     view = {'reports':[report],'keys':['m'],'at':'synthetic'}
     tables = overview_bundle(frame,s,'p',('2026-10-01','2026-11-30'),view)['tables']
     assert tables['combined_summary'][0]['bookings'] == '3'
-    assert any(r['conversions'] == '3' for r in tables['daily_ads'])
+    assert any(Decimal(str(r['conversions'])) == 3 and r['date'] == '2026-11-20'
+               for r in tables['daily_ads'])

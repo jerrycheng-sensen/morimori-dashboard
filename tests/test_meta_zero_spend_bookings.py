@@ -50,6 +50,7 @@ def test_complete_cost_response_can_omit_zero_spend_action_ads_without_losing_bo
 @pytest.mark.parametrize('raw', ['1', None, 'NaN'])
 def test_positive_or_unknown_cost_of_an_omitted_ad_still_blocks_period_total(raw):
     frame, report = source()
+    frame['spend'] = frame['spend'].astype(object)
     frame.loc[frame.ad_id == '1','spend_raw'] = raw
     frame.loc[frame.ad_id == '1','spend'] = raw
     report['rows'] = frame.to_dict('records')
