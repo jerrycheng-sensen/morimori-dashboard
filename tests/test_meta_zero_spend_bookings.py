@@ -64,6 +64,14 @@ def test_failed_audit_or_missing_paid_ad_cannot_be_treated_as_zero():
     frame, report = source()
     report['meta_spend_audits'][0]['status'] = 'unavailable'
     assert reconcile(frame,[report],PERIOD)[0][0]['period_spend'] is None
+
+
+def test_unknown_raw_cost_is_not_certified_by_a_numeric_default_zero():
+    frame, report = source()
+    frame.loc[frame.ad_id == '1','spend_raw'] = None
+    frame.loc[frame.ad_id == '1','spend'] = 0
+    report['rows'] = frame.to_dict('records')
+    assert reconcile(frame,[report],PERIOD)[0][0]['period_spend'] is None
     frame, report = source()
     report['meta_spend_audits'][0]['rows'] = []
     assert reconcile(frame,[report],PERIOD)[0][0]['period_spend'] is None

@@ -24,6 +24,15 @@ def amount(row):
     raise AppError('Meta 花費核對缺少有效原始金額。')
 
 
+def explicit_zero_cost(row):
+    """Absent cost rows require raw evidence, never a display/default zero."""
+    try:
+        value = Decimal(str(row['spend_raw']))
+        return value.is_finite() and value == 0
+    except (KeyError, InvalidOperation, ValueError, TypeError):
+        return False
+
+
 def collect(report, account, provider, windows):
     """Called only inside an explicit read, and saved with the same snapshot."""
     if not hasattr(provider, 'fetch_budget'):
@@ -114,7 +123,7 @@ def reconcile(frame, reports, period):
                 # omitted ad to be exactly zero; missing/positive costs still
                 # fail. Never synthesize an API row or drop its bookings.
                 missing = ids - set(lookup)
-                if any(amount(r) != 0 for r in selected_rows if str(r['ad_id']) in missing):
+                if any(not explicit_zero_cost(r) for r in selected_rows if str(r['ad_id']) in missing):
                     continue
                 if any(r.get('date') != start or r.get('date_stop') != end for r in lookup.values()):
                     continue
