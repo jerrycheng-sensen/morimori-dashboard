@@ -48,6 +48,8 @@ def validate_settings(data):
             raise AppError("Google 轉換口徑不正確。")
         if any(not str(x).isdigit() for x in account.get("google_action_ids", [])):
             raise AppError("Google 轉換動作 ID 必須是數字。")
+    from mori.observation import validate as validate_observation
+    validate_observation(data)
     group_ids = set()
     for group in data.get("project_groups", []):
         if not group.get("id") or group["id"] in group_ids or not str(group.get("name", "")).strip():
@@ -249,3 +251,4 @@ def fingerprint(rule, entity_id, until, recipient):
     # 相同規則/轉換口徑在同一資料日只提醒一次；改名不重發。
     payload = [rule["id"], rule["account_key"], rule["level"], entity_id, str(until), recipient]
     return hashlib.sha256(json.dumps(payload, ensure_ascii=False).encode()).hexdigest()
+

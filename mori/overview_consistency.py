@@ -3,9 +3,9 @@ from copy import deepcopy
 from datetime import date
 import hashlib
 
-from mori.overview_data import project_groups
+from mori.overview_data import project_groups, reporting_end
 
-VERSION = 'project_daily_cohort_v1'
+VERSION = 'project_daily_cohort_v3_observation'
 
 
 def project_period(settings, keys, selected, today):
@@ -13,7 +13,8 @@ def project_period(settings, keys, selected, today):
     if not group or not group['plans']:
         return None
     start = min(p['start'] for p in group['plans'])
-    end = min(max(p['end'] for p in group['plans']), str(today))
+    end = (str(today) if group['group'].get('reporting', {}).get('mode') == 'rolling' else
+           min(max(reporting_end(p) for p in group['plans']), str(today)))
     return (date.fromisoformat(start), date.fromisoformat(end)) if start <= end else None
 
 
@@ -24,6 +25,15 @@ def project_view(view, requested, source_period):
     result['source_batch'] = hashlib.sha256(str(view['at']).encode()).hexdigest()[:12]
     result['booking_source_basis'] = VERSION
     return result
+
+
+def cache_period(settings, keys, selected, source_period):
+    """Rolling snapshots keep one stable key; only explicit refresh advances it."""
+    group = project_groups(settings, keys).get(selected) if selected != 'all' else None
+    if group and group['group'].get('reporting', {}).get('mode') == 'rolling':
+        from mori.observation import policy
+        return source_period[0], date.fromisoformat(policy(group['group'])['flight_end'])
+    return source_period
 
 
 def ensure_period_costs(view, settings, selected, accounts, provider_for, requested):
@@ -42,7 +52,7 @@ def ensure_period_costs(view, settings, selected, accounts, provider_for, reques
         if not plans:
             continue
         windows = {(max(str(requested[0]), p['start'], view['source_period'][0]),
-                    min(str(requested[1]), p['end'], view['source_period'][1])) for p in plans}
+                    min(str(requested[1]), reporting_end(p), view['source_period'][1])) for p in plans}
         ready = {(a['since'], a['until']) for a in report.get('meta_spend_audits', [])
                  if a.get('status') == 'ready'}
         missing = {w for w in windows if w[0] <= w[1] and w not in ready}

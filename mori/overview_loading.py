@@ -3,7 +3,7 @@ from decimal import Decimal
 from datetime import datetime
 
 from mori.core import AppError, TAIPEI
-from mori.overview_data import activity_type, strategy, project_groups, project_slice
+from mori.overview_data import activity_type, strategy, project_groups, project_slice, reporting_end
 
 
 def fetch_overview_account(account, provider, start, end, settings, selected='all'):
@@ -29,12 +29,12 @@ def fetch_overview_account(account, provider, start, end, settings, selected='al
     from mori.meta_spend_audit import collect
     audit_windows = {(str(start), str(end))}
     if selected in groups:
-        audit_windows.update((max(str(start), p['start']), min(str(end), p['end'])) for p in groups[selected]['plans'])
+        audit_windows.update((max(str(start), p['start']), min(str(end), reporting_end(p))) for p in groups[selected]['plans'])
     collect(report, account, provider, audit_windows)
     if selected != 'all' and selected in groups:
         group = groups[selected]
         # Exact reach is only valid for one shared account/date scope.
-        windows = {(max(str(start), p['start']), min(str(end), p['end'])) for p in group['plans']}
+        windows = {(max(str(start), p['start']), min(str(end), reporting_end(p))) for p in group['plans']}
         if len(windows) != 1 or next(iter(windows)) != (str(start), str(end)):
             return report
         frame, issue = project_slice(frame, group['plans'], (start, end))
