@@ -8,7 +8,7 @@ from mori.search_demand import estimate,project,collect,reference_month
 
 def row():
     # User screenshot used only as an isolated formula example, never production data.
-    return {'campaign':{'id':'1','name':'合成驗證｜品牌核心字'},'metrics':{
+    return {'campaign':{'id':'1','name':'合成驗證｜品牌核心字'},'segments':{'adNetworkType':'SEARCH'},'metrics':{
         'costMicros':'13597640000','impressions':'14386','clicks':'2566',
         'searchImpressionShare':.8282,'searchBudgetLostImpressionShare':.1107,'searchRankLostImpressionShare':.0611}}
 
@@ -62,7 +62,7 @@ class Provider:
                 day=str(date(2026,11,1)+timedelta(days=i));m={}
                 for key in ('impressions','clicks','costMicros'):
                     total=int(raw[key]);m[key]=str(total//n+(total%n if i==0 else 0))
-                out.append({'campaign':{'id':'1'},'segments':{'date':day},'metrics':m})
+                out.append({'campaign':{'id':'1'},'segments':{'date':day,'adNetworkType':'SEARCH'},'metrics':m})
             if self.mode=='duplicate':out.append(out[0])
             if self.mode=='mismatch':out[0]['metrics']['clicks']='1'
             return out
@@ -76,6 +76,9 @@ def test_collection_uses_period_api_share_and_identical_search_only_costs():
     share=[q for q in p.calls if 'metrics.search_impression_share' in q]
     assert len(share)==1 and 'segments.date,' not in share[0]
     assert "segments.ad_network_type = 'SEARCH'" in share[0]
+    for sql in p.calls:
+        if 'segments.ad_network_type' in sql.split(' WHERE ')[-1]:
+            assert 'segments.ad_network_type' in sql.split(' FROM ')[0]
     assert not any('conversions' in q for q in p.calls)
     from mori.retention_capacity import capacity_projection
     projection=capacity_projection({'google':r},60)
@@ -105,6 +108,18 @@ def test_failed_request_reports_stage_without_reclassifying_as_zero():
             return super().query(account,sql)
     with pytest.raises(AppError,match='整段曝光流失.*safe enum'):
         collect(Failing(),{'account_id':'123'},['1'],'2026-11-01','2026-11-30')
+
+
+@pytest.mark.parametrize('network',[None,'SEARCH_PARTNERS'])
+def test_network_provenance_is_required_on_period_and_daily_rows(network):
+    class BadNetwork(Provider):
+        def query(self,account,sql):
+            data=super().query(account,sql)
+            if 'metrics.search_impression_share' in sql or 'segments.date,' in sql:
+                for item in data:item.setdefault('segments',{})['adNetworkType']=network
+            return data
+    with pytest.raises(AppError,match='聯播網未核對'):
+        collect(BadNetwork(),{'account_id':'123'},['1'],'2026-11-01','2026-11-30')
 
 
 def test_render_and_exports_use_saved_values_without_fetch(monkeypatch):
