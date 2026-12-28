@@ -34,10 +34,12 @@ def render_mixed(answer, cfg, begin, end, projects, snapshot, settings, store):
         '以下為目標分解，並非從歷史資料辨識出的新舊客預測。'), unsafe_allow_html=True)
     rows = []
     for p in answer.get('scenarios', []):
+        from mori.festival_planning import display_groups
+        total,new,returning=display_groups(p)
         rows.append({'預算方案':p['decision'], '公司總支出':money_text(p['budget'],'meta'),
-            '整體平台轉換估計':whole(p['bookings'])+' 組',
-            '新客組數目標':whole(p['target_new_groups'])+' 組',
-            '舊客組數目標':whole(p['target_returning_groups'])+' 組',
+            '整體平台轉換估計':whole(total)+' 組',
+            '新客組數目標':whole(new)+' 組',
+            '舊客組數目標':whole(returning)+' 組',
             '平均CPA':money_text(p['average_cpa'],'meta')})
     if rows: st.dataframe(pd.DataFrame(rows), hide_index=True, width='stretch')
     st.caption('營運最終目標是到店組數；本階段依你的決定，以Meta網站購買＋Google預約類別的轉換數做規劃，可能跨平台重複歸因。尚未導入inline實績。')

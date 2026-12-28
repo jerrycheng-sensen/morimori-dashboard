@@ -76,24 +76,27 @@ def collect(provider, account, selected, since, until):
     except ValueError: raise AppError('搜尋量體來源期間不正確。') from None
     if until<since: raise AppError('搜尋量體來源期間不正確。')
     selected = ids(selected); clause = ','.join(selected)
-    metadata = provider.query(account, 'SELECT campaign.id, campaign.advertising_channel_type FROM campaign WHERE campaign.id IN ('+clause+')')
+    def query(stage,sql):
+        try:return provider.query(account,sql)
+        except AppError as exc:raise AppError('品牌搜尋／'+stage+'：'+str(exc)) from None
+    metadata = query('活動類型核對', 'SELECT campaign.id, campaign.advertising_channel_type FROM campaign WHERE campaign.id IN ('+clause+')')
     if {str(r['campaign']['id']) for r in metadata} != set(selected) or any(r['campaign']['advertisingChannelType'] != 'SEARCH' for r in metadata):
         raise AppError('曝光流失估算只使用已核對的搜尋活動，不混入PMAX。')
     # Whole-campaign shares are meaningful only when the whole keyword scope is branded.
-    words = provider.query(account, "SELECT campaign.id, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE campaign.id IN ("+clause+") AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE")
+    words = query('品牌關鍵字核對', "SELECT campaign.id, ad_group_criterion.keyword.text FROM ad_group_criterion WHERE campaign.id IN ("+clause+") AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE")
     by_id = {k: [] for k in selected}
     for item in words:
         key = str(item['campaign']['id']); word = item['adGroupCriterion']['keyword']['text']
         if key in by_id: by_id[key].append(word)
     if any(not values or any(not any(t in w.casefold() for t in ('森森', 'mori')) for w in values) for values in by_id.values()):
         raise AppError('活動含非品牌字或關鍵字未核對，不把整個活動當品牌搜尋量。')
-    info = provider.query(account, 'SELECT customer.currency_code, customer.time_zone FROM customer LIMIT 1')
+    info = query('幣別與時區核對', 'SELECT customer.currency_code, customer.time_zone FROM customer LIMIT 1')
     if len(info) != 1 or not info[0].get('customer', {}).get('currencyCode') or not info[0]['customer'].get('timeZone'):
         raise AppError('搜尋量體幣別與時區尚未核對。')
     scope = f"campaign.id IN ({clause}) AND campaign.advertising_channel_type = 'SEARCH' AND segments.ad_network_type = 'SEARCH' AND segments.date BETWEEN '{since}' AND '{until}'"
     fields = 'campaign.id, campaign.name, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share'
-    rows = provider.query(account, 'SELECT '+fields+' FROM campaign WHERE '+scope)
-    daily = provider.query(account, 'SELECT campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros FROM campaign WHERE '+scope)
+    rows = query('整段曝光流失', 'SELECT '+fields+' FROM campaign WHERE '+scope)
+    daily = query('逐日範圍核對', 'SELECT campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros FROM campaign WHERE '+scope)
     seen = set(); totals = {}; active = {k: set() for k in selected}
     for item in daily:
         cid = str(item['campaign']['id']); day = item['segments']['date']; key = (cid, day)

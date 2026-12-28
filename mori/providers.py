@@ -21,6 +21,26 @@ def request_json(session, method, url, **kwargs):
         raise AppError("廣告平台連線失敗或回傳格式不正確，資料未被當成零值。") from None
     if not response.ok or (isinstance(data, dict) and data.get("error")):
         # 不回傳 request URL、原始錯誤或 response body，避免把 token 印進網頁或紀錄。
+        if url.startswith('https://googleads.googleapis.com/'):
+            # searchStream can return an error envelope in a JSON array. Only
+            # expose enum codes; messages, query strings and identifiers stay private.
+            envelopes=data if isinstance(data,list) else [data]
+            codes=[]
+            for envelope in envelopes[:10]:
+                error=envelope.get('error',{}) if isinstance(envelope,dict) else {}
+                if not isinstance(error,dict):continue
+                for detail in error.get('details',[]):
+                    if not isinstance(detail,dict):continue
+                    for item in detail.get('errors',[]):
+                        if not isinstance(item,dict):continue
+                        fields=item.get('errorCode',{})
+                        if not isinstance(fields,dict):continue
+                        for kind,value in fields.items():
+                            if re.fullmatch(r'[a-zA-Z]{1,60}',str(kind)) and re.fullmatch(r'[A-Z][A-Z0-9_]{0,100}',str(value)):
+                                codes.append(str(kind)+':'+str(value))
+            safe='；'.join(dict.fromkeys(codes))[:500]
+            if safe:
+                raise AppError(f'Google Ads查詢失敗（HTTP {response.status_code}，{safe}）；未顯示原始回應或憑證。')
         code = data.get("error", {}).get("code", "") if isinstance(data, dict) and isinstance(data.get("error"), dict) else ""
         if 'graph.facebook.com' in url and str(code) == '100':
             raise AppError(f"Meta 查詢參數或指定物件無效（HTTP {response.status_code}，代碼 100）；這不是權杖失效的判定。")

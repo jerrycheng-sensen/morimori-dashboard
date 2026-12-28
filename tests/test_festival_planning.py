@@ -51,6 +51,28 @@ def test_target_change_does_not_pretend_to_change_unidentified_costs():
     assert first['ceiling']['new_bookings_estimate'] is None
 
 
+@pytest.mark.parametrize('q',[0,1.5,17805.113,17805.9])
+def test_integer_targets_add_to_displayed_total_without_rewriting_forecast(q):
+    from mori.festival_planning import display_groups
+    p={'bookings':q,'target_new_groups':q*.3,'target_returning_groups':q*.7}
+    before=copy.deepcopy(p)
+    total,new,old=display_groups(p)
+    assert new+old==total and p==before
+
+
+def test_streaming_google_error_envelope_is_safe_and_useful():
+    from mori.providers import request_json
+    class Response:
+        ok=False;status_code=400
+        def json(self):return [{'error':{'message':'PRIVATE_TOKEN secret query names',
+            'details':[{'errors':[{'message':'PRIVATE_TOKEN', 'errorCode':{'queryError':'PROHIBITED_SEGMENT_IN_SELECT_OR_WHERE_CLAUSE'}}]}]}}]
+    class Session:
+        def request(self,*a,**kw):return Response()
+    with pytest.raises(Exception) as exc:
+        request_json(Session(),'POST','https://googleads.googleapis.com/v26/customers/123/googleAds:searchStream')
+    assert 'PROHIBITED_SEGMENT' in str(exc.value) and 'PRIVATE_TOKEN' not in str(exc.value) and '123' not in str(exc.value)
+
+
 def test_fully_explicit_mix_uses_constrained_solver(monkeypatch):
     called=[]
     def strict(*args):called.append(args);return {'status':'not_feasible'}

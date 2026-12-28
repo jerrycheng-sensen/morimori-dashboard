@@ -98,6 +98,15 @@ def test_new_source_does_not_become_a_hard_constraint(monkeypatch):
     assert rows[1]['search_scenarios'] and rows[1]['status']=='scenario_only'
 
 
+def test_failed_request_reports_stage_without_reclassifying_as_zero():
+    class Failing(Provider):
+        def query(self,account,sql):
+            if 'metrics.search_impression_share' in sql:raise AppError('safe enum')
+            return super().query(account,sql)
+    with pytest.raises(AppError,match='整段曝光流失.*safe enum'):
+        collect(Failing(),{'account_id':'123'},['1'],'2026-11-01','2026-11-30')
+
+
 def test_render_and_exports_use_saved_values_without_fetch(monkeypatch):
     from streamlit.testing.v1 import AppTest
     r=estimate(row(),'2026-11-01','2026-11-30',18)

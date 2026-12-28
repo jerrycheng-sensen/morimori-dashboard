@@ -1,8 +1,16 @@
 """Planning references for mixed history; result targets never fabricate identities."""
+from decimal import Decimal,ROUND_HALF_UP
 from mori.customer_mix import policy, ready
 from mori.festival_decision import FINANCE_SCOPE, VERSION, analyze, planning_config
 from mori.investment_model import unit_economics
 from mori.owner_decision import owner_answers, metrics
+
+
+def display_groups(point):
+    """Conserve the displayed integer total; retain all raw forecast precision."""
+    total=int(Decimal(str(point['bookings'])).quantize(Decimal('1'),rounding=ROUND_HALF_UP))
+    new=int(Decimal(str(point['target_new_groups'])).quantize(Decimal('1'),rounding=ROUND_HALF_UP))
+    return total,new,total-new
 
 
 def capture_targets(sources, days, cfg):
