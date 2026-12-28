@@ -1,6 +1,6 @@
 """The actual dashboard decision page, derived points rather than budget inputs."""
 import copy
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 import hashlib
 import json
@@ -60,6 +60,7 @@ def card_point(label,p,note,focus=False,tag_override=None):
 
 
 def export_report(answer,cfg,begin,end,project_ids):
+    from mori.search_demand_ui import export_search_rows
     def row(p):
         return {k:p.get(k) for k in ('budget','bookings','average_cpa','marginal_cpa','revenue','profit_estimate','extrapolated','decision','additional_cash','additional_profit_estimate','efficiency_scope','new_bookings_estimate','returning_bookings_estimate','new_share_estimate')}
     decisions=[{'decision':label,**row(answer[key])} for key,label,point in decision_items(answer)]
@@ -71,7 +72,8 @@ def export_report(answer,cfg,begin,end,project_ids):
         {'decisions':decisions,'allocation':allocations,'curve':[row(p) for p in answer.get('curve',[])],
          'scenarios':[row(p) for p in answer.get('scenarios',[])],'capacity':answer.get('capacities',[]),
          'efficiency_diagnosis':[{'status':answer.get('efficiency_status'),'reason':answer.get('efficiency_reason'),'budget_range':answer.get('efficiency_range')}],
-         'historical_efficiency':[answer['historical_best']] if answer.get('historical_best') else []})
+         'historical_efficiency':[answer['historical_best']] if answer.get('historical_best') else [],
+         'google_search_demand':export_search_rows(answer,(end-begin).days+1)})
 
 
 def saved_plans(store,answer,cfg,begin,end,projects,snapshot,settings):
@@ -102,9 +104,14 @@ def render(settings,snapshot,selected,persist,store=None):
     render_policy(settings,persist)
     cfg=controls(settings,persist)
     today=datetime.now(TAIPEI).date()
-    a,b=st.columns(2)
-    begin=a.date_input('下一檔廣告開始日期',value=today,key='festival_next_begin')
-    end=b.date_input('下一檔廣告結束日期',value=two_month_window(today)[1],key='festival_next_end')
+    mode=st.radio('規劃方式',['60天情境','指定日期'],horizontal=True,key='festival_horizon_mode')
+    if mode=='60天情境':
+        begin,end=today,today+timedelta(days=59)
+        st.caption('先估60天，不必指定實際開跑日期；此為同強度情境，不含季節預測。')
+    else:
+        a,b=st.columns(2)
+        begin=a.date_input('下一檔廣告開始日期',value=today,key='festival_next_begin')
+        end=b.date_input('下一檔廣告結束日期',value=today+timedelta(days=59),key='festival_next_end')
     if end<begin:st.error('結束日期須晚於或等於開始日期。');return
     days=(end-begin).days+1
     if days>365:st.error('目前模型支援最長 365 天規劃。');return
@@ -181,6 +188,8 @@ def render(settings,snapshot,selected,persist,store=None):
         st.caption('曲線為容許外推的加碼配置；效率點另限定歷史強度內比較。CPA 圖聚焦管理門檻附近，完整數值可下載。')
         source=hashlib.sha256(json.dumps([MODEL_VERSION,snapshot.get('updated_at'),selected,str(begin),str(end),cfg],sort_keys=True).encode()).hexdigest()
         render_direct_downloads(lambda:export_report(answer,cfg,begin,end,used),source,key='festival_decision_export')
+    from mori.search_demand_ui import render_search_demand
+    render_search_demand(answer,days,cfg)
     render_reference(answer)
     with st.expander('效率甜蜜點的判斷與需要的驗證'):
         st.write(answer.get('efficiency_reason') or answer.get('reason','成效資料尚未完成校準。'))

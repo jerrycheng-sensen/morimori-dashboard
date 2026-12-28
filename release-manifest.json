@@ -168,6 +168,9 @@
     "tests/test_observation.py",
     "mori/customer_mix.py",
     "mori/customer_mix_ui.py",
-    "tests/test_customer_mix.py"
+    "tests/test_customer_mix.py",
+    "mori/search_demand.py",
+    "mori/search_demand_ui.py",
+    "tests/test_search_demand.py"
   ]
 }
