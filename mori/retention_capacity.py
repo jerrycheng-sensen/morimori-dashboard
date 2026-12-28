@@ -192,7 +192,8 @@ def collect_capacity_sources(settings,factory,now,scopes=None):
                     reference_start,reference_end=reference_month(now.astimezone(TAIPEI).date())
                     value_by_platform[platform]=collect(provider,account,source['ids'],reference_start,reference_end)
             except Exception as exc:
-                value_by_platform[platform]={'status':'unavailable','reason':str(exc) if isinstance(exc,AppError) else '量體來源格式不完整，暫不推估。'}
+                value_by_platform[platform]={'status':'unavailable','reason':str(exc) if isinstance(exc,AppError) else '量體來源格式不完整，暫不推估。',
+                    **({'method':'search_impression_share'} if platform=='google' else {})}
         out[key]=value_by_platform
     return out
 
