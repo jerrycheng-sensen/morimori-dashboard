@@ -189,7 +189,7 @@ def render_festival_model(settings,store,factory,persist):
         if selected!='all' and selected not in {p['id'] for p in projects}: selected='all'
         with st.expander('歷史 CPA、舊模型曲線與資料核對',expanded=False,key='festival_legacy_details',on_change='rerun') as legacy_panel:
             if not legacy_panel.open:return
-            st.caption('以下為歷史實績與舊版直接歸因曲線；最低平均 CPA 不代表新增利潤最高，投資決策請看上方。')
+            st.caption('以下為觀察期間的歷史實績與舊版直接歸因曲線；實績含檔期後回補，曲線只使用正式檔期內日資料。最低平均CPA不代表新增利潤最高，投資決策請看上方。')
             models=snapshot.get('models') or build_models(projects,snapshot.get('mature_through','9999-12-31'))
             reference,fit,result=_reference(snapshot,models,selected,days)
             analysis=projects if selected=='all' else [reference]

@@ -56,13 +56,13 @@ def test_category_confirmed_names_legacy_and_explicit_override():
     with pytest.raises(AppError): validate_settings(s)
 
 
-def test_closed_project_reads_ad_end_not_parent_end_and_preserves_micros():
+def test_closed_project_reads_formal_end_after_delivery_stop_and_preserves_micros():
     p=Provider();s=settings()
     output=collect_projects(s,lambda _:p,datetime(2026,11,27,tzinfo=TAIPEI))
-    assert p.calls==[(date(2026,10,1),date(2026,11,18))]  # shared account/window cache
-    assert all(x['ad_end']=='2026-11-18' and x['read_through']=='2026-11-18' for x in output)
+    assert p.calls==[(date(2026,10,1),date(2026,11,27))]  # shared account/window cache
+    assert all(x['ad_end']=='2026-11-30' and x['read_through']=='2026-11-27' and x['delivery_end']=='2026-11-18' for x in output)
     assert all(Decimal(x['spend'])==Decimal('100.123456') and x['bookings']=='2.5' for x in output)
-    assert len(output[0]['rows'])==49
+    assert len(output[0]['rows'])==58
     assert output[0]['last_paid_date']=='2026-11-18'
     s['project_groups'][0]['status']='進行中';s['projects'][0]['status']='準備中'
     assert collect_projects(s,lambda _:p,datetime(2026,11,27,tzinfo=TAIPEI))==output

@@ -15,7 +15,7 @@ from mori.project_matching import verified_match, unit_identity
 from mori.festival_integrity import event_audit,bucket,model_segments,automatic_scopes,meta_projects
 
 SNAPSHOT_PATH = 'festival-model.json'
-VERSION = 10
+VERSION = 11
 
 
 def source_signature(settings):
@@ -43,6 +43,7 @@ def collect_projects(settings, factory, now, platforms=None, reports=None, catal
     """Read complete ad windows regardless of project/plan management status."""
     from mori.budget_ledger import balance
     from mori.investment_model import baseline_kind
+    from mori.observation import policy
     through = now.astimezone(TAIPEI).date()
     accounts = {a['key']:a for a in settings['accounts']}
     output, cache, ownership = [], reports if reports is not None else {}, {}
@@ -52,6 +53,11 @@ def collect_projects(settings, factory, now, platforms=None, reports=None, catal
         days, currencies = {}, set()
         planned_start = min(date.fromisoformat(p['start']) for p in plans)
         planned_end = max(date.fromisoformat(p['end']) for p in plans)
+        observation = policy(group, through)
+        # Delivery may stop early. Keep the formal festival window for learning;
+        # collect later attribution separately without padding the fit indefinitely.
+        flight_end = max(planned_end, date.fromisoformat(observation['flight_end']))
+        observed_end = min(through, date.fromisoformat(observation['until']))
         authoritative, daily_cost, budget = Decimal(0),Decimal(0),Decimal(0)
         plan_audit = [];components={};source_units={};integrity=[];baseline_days={}
         segments=[]
@@ -60,7 +66,7 @@ def collect_projects(settings, factory, now, platforms=None, reports=None, catal
             if account['platform']=='google' and hasattr(factory(account),'fetch_booking_model'):
                 account={**account,'google_booking_category':'BOOK_APPOINTMENT'}
             budget += Decimal(str(balance(settings,base['id'],through)['adjusted']))
-            start,end=date.fromisoformat(base['start']),min(through,date.fromisoformat(base['end']))
+            start,end=date.fromisoformat(base['start']),observed_end
             if start<=end:
                 for source,a,b,confirmed in model_segments(settings,base,account,start,end):
                     segments.append(({**base,'start':str(a),'end':str(b)},source,confirmed))
@@ -138,7 +144,7 @@ def collect_projects(settings, factory, now, platforms=None, reports=None, catal
                                'difference':str(plan_daily-plan_authoritative),'bookings':str(sum((numeric(r.get('conversion_raw',r.get('conversions'))) for r in matched),Decimal(0))),'event_status':audit['status'],'event':account.get('meta_action_type') if account['platform']=='meta' else '預約類別（轉換）' if account.get('google_booking_category') else account.get('google_action_ids',[])})
         if not currencies and planned_start>through: continue
         if len(currencies)!=1: raise AppError('同檔期的帳號幣別須一致且完整。')
-        first,last = planned_start,min(planned_end,through)
+        first,last = planned_start,min(flight_end,through)
         if first>last: raise AppError('檔期尚無可讀取的廣告日期。')
         rows=[]
         current=first
@@ -147,13 +153,16 @@ def collect_projects(settings, factory, now, platforms=None, reports=None, catal
             rows.append({'date':str(current),'spend':str(value['spend']),'bookings':str(value['bookings'])})
             current+=timedelta(days=1)
         output.append({'id':group['id'],'name':group['name'],'currency':next(iter(currencies)),
-                       'ad_start':str(planned_start),'ad_end':str(planned_end),
-                       'read_through':str(last),'duration_days':(planned_end-planned_start).days+1,
+                       'ad_start':str(planned_start),'ad_end':str(flight_end),
+                       'delivery_end':str(planned_end),'observed_through':str(observed_end),
+                       'observation_tail_bookings':str(sum((v['bookings'] for d,v in days.items() if d>str(flight_end)),Decimal(0))),
+                       'read_through':str(last),'duration_days':(flight_end-planned_start).days+1,
                        'budget':str(budget),'spend':str(authoritative),'daily_spend':str(daily_cost),
                        'cost_difference':str(daily_cost-authoritative),
-                       'bookings':str(sum((numeric(r['bookings']) for r in rows),Decimal(0))),
+                       'bookings':str(sum((v['bookings'] for v in days.values()),Decimal(0))),
+                       'training_bookings':str(sum((numeric(r['bookings']) for r in rows),Decimal(0))),
                        'last_paid_date':max((r['date'] for r in rows if numeric(r['spend'])>0),default=None),
-                       'platform_windows':{platform:{'start':min(p['start'] for p in plans if accounts[p['account_key']]['platform']==platform),'end':max(p['end'] for p in plans if accounts[p['account_key']]['platform']==platform)} for platform in {accounts[p['account_key']]['platform'] for p in plans}},
+                       'platform_windows':{platform:{'start':min(p['start'] for p in plans if accounts[p['account_key']]['platform']==platform),'end':str(last),'delivery_end':max(p['end'] for p in plans if accounts[p['account_key']]['platform']==platform),'observed_through':str(observed_end)} for platform in {accounts[p['account_key']]['platform'] for p in plans}},
                        'rows':rows,'audit':plan_audit,'event_audits':integrity,'bookings_valid':all(a['status']=='checked' for a in integrity),
                        'source_units':list(source_units.values()),'category':'檔期',
                        'baseline_components':[{'platform':platform,'kind':kind,'rows':[{'date':day,'spend':str(v['spend']),'bookings':str(v['bookings'])} for (plat,k,day),v in sorted(baseline_days.items()) if plat==platform and k==kind]} for platform,kind in sorted({(plat,k) for plat,k,day in baseline_days})],
@@ -355,9 +364,10 @@ def refresh_snapshot(store, settings, factory, now=None, force=False):
         expected={p['id']:{accounts[plan['account_key']]['platform'] for plan in settings['projects'] if plan.get('group_id')==p['id']} for p in projects}
         answers=owner_answers(projects,through,horizon,settings.get('festival_model',{}).get('economics'),expected)
         snapshot['owner_decision']=json_safe({k:v for k,v in answers.items() if k not in ('curve','fit')})
-        from mori.festival_decision import analyze,settings_config
+        from mori.festival_decision import settings_config
+        from mori.festival_planning import plan
         planning_cfg=settings_config(settings)
-        planning=analyze(projects,through,horizon,planning_cfg,expected,capacities.get('all',{}))
+        planning=plan(projects,through,horizon,planning_cfg,expected,capacities.get('all',{}))
         snapshot['planning_decision']=json_safe({k:v for k,v in planning.items() if k not in ('curve','models','scenarios')})
         planning_record={'at':now.isoformat(),'version':planning.get('version'),'through':str(through),'days':horizon,
             'config':planning_cfg,'status':planning['status'],

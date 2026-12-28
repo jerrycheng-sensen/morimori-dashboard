@@ -38,9 +38,10 @@ def policy(raw=None):
     if asof:
         try: date.fromisoformat(str(asof))
         except ValueError: raise AppError('新舊客校準日期不正確。') from None
-    unit = raw.get('unit', 'booking_contact')
-    if unit != 'booking_contact': raise AppError('目前新舊客規劃以訂位人為單位。')
-    return {'target_new_share': fraction(raw.get('target_new_share', '0.4')),
+    unit = raw.get('unit', 'booking_group')
+    if unit not in ('booking_contact','booking_group'): raise AppError('目前新舊客規劃以轉換組數為單位。')
+    unit = 'booking_group'  # migrate the earlier contact label without inventing identities
+    return {'target_new_share': fraction(raw.get('target_new_share', '0.3')),
             'unit': unit, 'calibration_kind': kind,
             'new_share_by_stream': calibrated,
             'calibration_source': str(raw.get('calibration_source') or '').strip(),
