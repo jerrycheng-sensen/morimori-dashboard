@@ -10,7 +10,7 @@ from mori.core import AppError
 from mori.investment_model import config, factor, unit_economics
 from mori.owner_decision import joint_projects
 
-VERSION = 3
+VERSION = 4
 FINANCE_SCOPE = 2_000_000.
 STREAMS = ('meta_retention','google_brand','growth')
 LABELS = {'meta_retention':'Meta 再行銷','google_brand':'Google 品牌搜尋','growth':'新客開發投放'}
@@ -120,7 +120,8 @@ def capacity_constraints(sources,days,cfg):
         rows.append({'stream':key,'status':'estimated' if ready else item.get('status','missing'),
             'lower_cash':lower,'upper_cash':upper,'target':1.,'historical_coverage':None,
             'reason':item.get('reason'),
-            'basis':'目前母體 × 歷史頻次 × CPM，100% 為理論情境，非保證可達' if platform=='meta' else '三類品牌字搜尋量 × 歷史 CTR × CPC，100% 承接情境',
+            'basis':'目前母體 × 歷史頻次 × CPM，100% 為理論情境，非保證可達' if platform=='meta' else ('整段搜尋曝光比重：補預算流失及100%曝光分開試算；非硬性量體限制' if item.get('source',{}).get('method')=='search_impression_share' else '三類品牌字搜尋量 × 歷史 CTR × CPC，100% 承接情境'),
+            'search_scenarios':item.get('source',{}).get('scenarios',[]),
             'measured_at':source.get('audience_measured_at'),'calibration_reach':source.get('calibration_reach'),
             'coverage_reason':'缺少同期間歷史母體，不以現在母體倒算歷史最高觸及率' if platform=='meta' else None})
     return limits,rows

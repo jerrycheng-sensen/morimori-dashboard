@@ -15,7 +15,7 @@ from mori.project_matching import verified_match, unit_identity
 from mori.festival_integrity import event_audit,bucket,model_segments,automatic_scopes,meta_projects
 
 SNAPSHOT_PATH = 'festival-model.json'
-VERSION = 9
+VERSION = 10
 
 
 def source_signature(settings):
@@ -343,7 +343,7 @@ def refresh_snapshot(store, settings, factory, now=None, force=False):
         snapshot={'version':VERSION,'source_signature':signature,'updated_at':now.isoformat(),
                   'success_date':today,'mature_through':str(through),'projects':projects,'model_projects':model_projects,'analysis_platform':'meta','fit':fit,'models':models,'capacities':capacities,'source_catalogs':catalogs,'automatic_sources':scopes,'source_warnings':source_warnings,'last_error':None}
         from mori.investment_model import investment_snapshot,history_record,json_safe,two_month_window
-        horizon=two_month_window(now.astimezone(TAIPEI).date())[2]
+        horizon=60
         investment=investment_snapshot(projects,through,horizon,settings.get('festival_model',{}).get('economics'),now.astimezone(TAIPEI).date())
         snapshot['investment']=json_safe(investment)
         record=history_record(investment,now.isoformat())

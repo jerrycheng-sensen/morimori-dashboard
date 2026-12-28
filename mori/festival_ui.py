@@ -162,7 +162,9 @@ def render_festival_model(settings,store,factory,persist):
             refresh=update.button('更新模型',key='festival_refresh',type='primary',icon=':material/refresh:',width='stretch')
         try:
             stale=bool(snapshot.get('version')) and (snapshot.get('source_signature')!=signature or not snapshot.get('updated_at') or datetime.now(TAIPEI)-datetime.fromisoformat(snapshot['updated_at'])>timedelta(hours=1))
-            if refresh or (config.get('enabled',True) and (not snapshot or stale)):
+            # Reuse saved history on navigation. Only first initialization or an
+            # explicit update may fetch; a stale/source-changed snapshot is labelled.
+            if refresh or (config.get('enabled',True) and not snapshot):
                 with st.spinner('正在更新全部檔期、舊客量體與當下模型…'): snapshot=refresh_snapshot(store,settings,factory,force=refresh)
             if snapshot.get('last_error'): st.warning('最近一次更新未完成，保留上次資料：'+snapshot['last_error'])
             if snapshot.get('source_signature')!=signature:

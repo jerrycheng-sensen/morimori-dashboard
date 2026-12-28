@@ -185,8 +185,12 @@ def collect_capacity_sources(settings,factory,now,scopes=None):
                 continue
             try:
                 account=accounts[source['account_key']];provider=factory(account)
-                function=meta_source if platform=='meta' else google_source
-                value_by_platform[platform]=function(provider,account,source['ids'],since,until)
+                if platform=='meta':
+                    value_by_platform[platform]=meta_source(provider,account,source['ids'],since,until)
+                else:
+                    from mori.search_demand import collect,reference_month
+                    reference_start,reference_end=reference_month(now.astimezone(TAIPEI).date())
+                    value_by_platform[platform]=collect(provider,account,source['ids'],reference_start,reference_end)
             except Exception as exc:
                 value_by_platform[platform]={'status':'unavailable','reason':str(exc) if isinstance(exc,AppError) else '量體來源格式不完整，暫不推估。'}
         out[key]=value_by_platform
@@ -199,7 +203,8 @@ def capacity_projection(sources,days):
     for platform in ('meta','google'):
         source=sources.get(platform,{})
         if source.get('status')!='ready':
-            results[platform]={'status':source.get('status','needs_source'),'reason':source.get('reason','自動辨識尚未找到舊客廣告來源。')};continue
+            results[platform]={'status':source.get('status','needs_source'),'reason':source.get('reason','自動辨識尚未找到舊客廣告來源。'),
+                'source':source if source.get('method')=='search_impression_share' else {}};continue
         currencies.add(source['currency'])
         if platform=='meta':
             unit=value(source['frequency_per_day'])*days*value(source['cpm'])/1000
