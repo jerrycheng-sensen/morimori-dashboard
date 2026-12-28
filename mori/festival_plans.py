@@ -11,7 +11,8 @@ def make_record(point,label,cfg,begin,end,training_ids,source_at,target=''):
     return json_safe({'model_version':VERSION,'id':uuid.uuid4().hex,'created_at':datetime.now(TAIPEI).isoformat(),'since':str(begin),'until':str(end),
         'target_id':target,'decision':label,'training_ids':list(training_ids),'source_at':source_at,
         'assumptions':{k:cfg[k] for k in ('ticket','party_size','cancel_rate','margin','reference_cpa','meta_fee','google_fee','vat')},
-        'forecast':{k:point.get(k) for k in ('budget','bookings','revenue','profit_estimate','average_cpa','marginal_cpa','extrapolated','efficiency_scope')}})
+        'customer_mix':cfg.get('customer_mix'),
+        'forecast':{k:point.get(k) for k in ('budget','bookings','revenue','profit_estimate','average_cpa','marginal_cpa','extrapolated','efficiency_scope','new_bookings_estimate','returning_bookings_estimate','new_share_estimate')}})
 
 
 def save_record(store,record):
@@ -37,6 +38,6 @@ def reconcile(record,projects,through):
     cash=sum((Decimal(str(c['spend']))*factor(c['platform'],cfg) for c in components),Decimal(0))
     bookings=sum((Decimal(str(c['bookings'])) for c in components),Decimal(0))
     profit=bookings*unit_economics(cfg)['contribution_per_booking']
-    return {**row,'對帳狀態':'已核對平台實績','實績換算公司支出':float(cash),'平台實際訂位':float(bookings),
+    return {**row,'對帳狀態':'已核對平台實績','新舊客實績核對':'尚無顧客身分資料，未驗證目標比例' if record.get('customer_mix') else '原預測未設定新舊客目標','實績換算公司支出':float(cash),'平台實際訂位':float(bookings),
         '訂位預測差異':float(bookings)-float(forecast['bookings']),
         '原假設換算實績利潤估值':float(profit)}

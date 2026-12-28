@@ -61,12 +61,13 @@ def card_point(label,p,note,focus=False,tag_override=None):
 
 def export_report(answer,cfg,begin,end,project_ids):
     def row(p):
-        return {k:p.get(k) for k in ('budget','bookings','average_cpa','marginal_cpa','revenue','profit_estimate','extrapolated','decision','additional_cash','additional_profit_estimate','efficiency_scope')}
+        return {k:p.get(k) for k in ('budget','bookings','average_cpa','marginal_cpa','revenue','profit_estimate','extrapolated','decision','additional_cash','additional_profit_estimate','efficiency_scope','new_bookings_estimate','returning_bookings_estimate','new_share_estimate')}
     decisions=[{'decision':label,**row(answer[key])} for key,label,point in decision_items(answer)]
     allocations=[{'decision':label,'stream':k,**values} for key,label,point in decision_items(answer) for k,values in answer[key]['allocations'].items()]
     return bundle({'kind':'festival_two_block_decision','since':str(begin),'until':str(end),'training_project_ids':project_ids,
         'assumptions':{k:cfg[k] for k in ('ticket','party_size','cancel_rate','margin','reference_cpa','meta_fee','google_fee','vat')},
-        'finance_scope':FINANCE_SCOPE,'profit_basis':'營收 × 費用後淨利率；不再扣廣告費，非因果新增利潤'},
+        'finance_scope':FINANCE_SCOPE,'profit_basis':'營收 × 費用後淨利率；不再扣廣告費，非因果新增利潤',
+        'customer_mix':cfg.get('customer_mix'),'planning_status':answer.get('status'),'planning_reason':answer.get('reason')},
         {'decisions':decisions,'allocation':allocations,'curve':[row(p) for p in answer.get('curve',[])],
          'scenarios':[row(p) for p in answer.get('scenarios',[])],'capacity':answer.get('capacities',[]),
          'efficiency_diagnosis':[{'status':answer.get('efficiency_status'),'reason':answer.get('efficiency_reason'),'budget_range':answer.get('efficiency_range')}],
@@ -97,6 +98,8 @@ def saved_plans(store,answer,cfg,begin,end,projects,snapshot,settings):
 
 
 def render(settings,snapshot,selected,persist,store=None):
+    from mori.customer_mix_ui import render_policy,render_reference
+    render_policy(settings,persist)
     cfg=controls(settings,persist)
     today=datetime.now(TAIPEI).date()
     a,b=st.columns(2)
@@ -127,7 +130,10 @@ def render(settings,snapshot,selected,persist,store=None):
         else:card_point('效率甜蜜點',None,answer.get('efficiency_reason') or '詳見下方成效資料說明。',tag_override='可比較範圍待確認' if answer.get('status')=='estimated' else '成效資料尚不足')
     with cards[1]:card_point('建議加碼上限',answer.get('ceiling'),'邊際 CPA 觸及 '+whole_cash(Decimal(cfg['reference_cpa']))+'；包含此投入的利潤估值。',True)
     st.caption('利潤估值＝訂位 ×（1−取消率）× 每組人數 × 每人客單價 × 費用後淨利率；不重複扣廣告費。平台訂位可能重複歸因，非實際去重或因果新增獲利。')
-    if answer.get('status')!='estimated':st.info(answer.get('reason','資料尚未足以推估。'))
+    if answer.get('status')!='estimated':
+        st.info(answer.get('reason','資料尚未足以推估。'))
+        source=hashlib.sha256(json.dumps([MODEL_VERSION,snapshot.get('updated_at'),selected,str(begin),str(end),cfg],sort_keys=True).encode()).hexdigest()
+        render_direct_downloads(lambda:export_report(answer,cfg,begin,end,used),source,key='festival_decision_export')
     else:
         if not answer.get('efficiency'):st.info(answer.get('efficiency_reason'))
         if not answer.get('ceiling'):st.info(answer.get('ceiling_reason'))
@@ -137,6 +143,8 @@ def render(settings,snapshot,selected,persist,store=None):
         rows=[]
         for p in answer['scenarios']:
             rows.append({'方案':p.get('decision','曲線參考'),'公司總支出':round(p['budget']), '預估訂位':round(p['bookings']),
+                '預估新客訂位人':round(p['new_bookings_estimate']) if p.get('new_bookings_estimate') is not None else None,
+                '預估舊客訂位人':round(p['returning_bookings_estimate']) if p.get('returning_bookings_estimate') is not None else None,
                 '平均 CPA':round(p['average_cpa'],2),'邊際 CPA':round(p['marginal_cpa'],2) if p['marginal_cpa'] is not None else None,
                 '利潤估值':round(p['profit_estimate']),'比前方案多投':round(p['additional_cash']) if p['additional_cash'] is not None else None,
                 '比前方案增加利潤估值':round(p['additional_profit_estimate']) if p['additional_profit_estimate'] is not None else None,'範圍':scope_label(p)})
@@ -173,6 +181,7 @@ def render(settings,snapshot,selected,persist,store=None):
         st.caption('曲線為容許外推的加碼配置；效率點另限定歷史強度內比較。CPA 圖聚焦管理門檻附近，完整數值可下載。')
         source=hashlib.sha256(json.dumps([MODEL_VERSION,snapshot.get('updated_at'),selected,str(begin),str(end),cfg],sort_keys=True).encode()).hexdigest()
         render_direct_downloads(lambda:export_report(answer,cfg,begin,end,used),source,key='festival_decision_export')
+    render_reference(answer)
     with st.expander('效率甜蜜點的判斷與需要的驗證'):
         st.write(answer.get('efficiency_reason') or answer.get('reason','成效資料尚未完成校準。'))
         if answer.get('efficiency_range'):
