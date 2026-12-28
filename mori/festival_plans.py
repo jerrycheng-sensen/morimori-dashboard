@@ -12,7 +12,7 @@ def make_record(point,label,cfg,begin,end,training_ids,source_at,target=''):
         'target_id':target,'decision':label,'training_ids':list(training_ids),'source_at':source_at,
         'assumptions':{k:cfg[k] for k in ('ticket','party_size','cancel_rate','margin','reference_cpa','meta_fee','google_fee','vat')},
         'customer_mix':cfg.get('customer_mix'),
-        'forecast':{k:point.get(k) for k in ('budget','bookings','revenue','profit_estimate','average_cpa','marginal_cpa','extrapolated','efficiency_scope','new_bookings_estimate','returning_bookings_estimate','new_share_estimate')}})
+        'forecast':{k:point.get(k) for k in ('budget','bookings','revenue','profit_estimate','average_cpa','marginal_cpa','extrapolated','efficiency_scope','new_bookings_estimate','returning_bookings_estimate','new_share_estimate','planning_basis','mix_validated','target_new_groups','target_returning_groups','target_new_share')}})
 
 
 def save_record(store,record):
@@ -31,6 +31,8 @@ def reconcile(record,projects,through):
     if target is None:return {**row,'對帳狀態':'尚無對應檔期實績'}
     if target['ad_start']!=record['since'] or target['ad_end']!=record['until']:return {**row,'對帳狀態':'走期不同，未混合對帳'}
     if str(through)<record['until'] or target['read_through']<record['until']:return {**row,'對帳狀態':'尚待全檔資料成熟'}
+    if target.get('observed_through',target['read_through'])>record['until']:
+        return {**row,'對帳狀態':'觀察範圍較長，待取得同規劃走期的整段花費；不混入走期後資料'}
     components=target.get('components',[])
     if not components or any(c.get('bookings_valid',target.get('bookings_valid',False)) is not True for c in components):
         return {**row,'對帳狀態':'訂位事件待核對'}

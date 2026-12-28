@@ -14,15 +14,15 @@ def render_policy(settings, persist):
     a, b = st.columns(2)
     a.metric('本次帶客目標｜新客：舊客', f'{share:.0%}：{1-share:.0%}')
     b.metric('外部經營參考｜新客：舊客', '30%：70%')
-    st.caption('目標按訂位人的消費身分判定；預算依取得成本計算，不直接按比例切錢。')
+    st.caption('目標為新客到店組數：舊客到店組數；目前以雙平台轉換組數規劃。30：70是結果目標，不是預算分配，也不是已查得的歷史比例。')
     with st.popover('新舊客目標與依據', icon=':material/groups:', width='stretch'):
         st.markdown('**外部參考：高端訓談新客三成、舊客七成**')
         st.caption(REFERENCE['label']+' · '+REFERENCE['published'])
         st.link_button('查看原始節目來源', REFERENCE['source'])
         st.caption(REFERENCE['scope'])
         with st.form('festival_customer_mix'):
-            target = st.number_input('新客訂位人目標 %', min_value=0., max_value=100., value=share*100, step=5.)
-            st.caption('舊客比例自動補足至 100%；新客指首次消費，舊客指曾有消費紀錄。未知身分不能直接歸新客。')
+            target = st.number_input('新客組數目標 %', min_value=0., max_value=100., value=share*100, step=5.)
+            st.caption('舊客以inline近兩年實際用餐名單為分眾依據，不限會員。名單外仍可能是流失回流客；未知身分不能直接算成已驗證新客。')
             with st.expander('進階｜各類投放的新客占比校準'):
                 st.caption('只有目標比例，不能推算兩類取得成本。可填入同口徑實測比例，或明確標示的規劃假設；不要以廣告名稱代替顧客身分。')
                 kinds = ['unavailable', 'assumption', 'measured']
@@ -31,7 +31,7 @@ def render_policy(settings, persist):
                 rates = {}
                 for k in STREAMS:
                     value = p['new_share_by_stream'].get(k)
-                    n = st.number_input(LABELS[k]+'帶來的新客訂位人占比 %', min_value=0., max_value=100.,
+                    n = st.number_input(LABELS[k]+'帶來的新客轉換組數占比 %', min_value=0., max_value=100.,
                         value=float(value)*100 if value is not None else None, step=1., key='mix_rate_'+k)
                     if n is not None: rates[k] = str(n/100)
                 source = st.text_input('來源／假設說明（不填個資）', value=p['calibration_source'])

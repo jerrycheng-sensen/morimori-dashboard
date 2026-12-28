@@ -171,6 +171,9 @@
     "tests/test_customer_mix.py",
     "mori/search_demand.py",
     "mori/search_demand_ui.py",
-    "tests/test_search_demand.py"
+    "tests/test_search_demand.py",
+    "mori/festival_planning.py",
+    "mori/festival_planning_ui.py",
+    "tests/test_festival_planning.py"
   ]
 }

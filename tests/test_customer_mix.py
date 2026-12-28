@@ -12,13 +12,13 @@ def fits():
 
 
 def calibrated(rates=None):
-    return policy({'new_share_by_stream':rates or {'meta_retention':'.1','google_brand':'.3','growth':'.9'},
+    return policy({'target_new_share':'.4','new_share_by_stream':rates or {'meta_retention':'.1','google_brand':'.3','growth':'.9'},
                    'calibration_kind':'assumption','calibration_source':'明確標示的合成測試資料',
                    'calibrated_at':'2026-12-28'})
 
 
 def test_default_is_customer_result_target_not_budget_or_benchmark():
-    p=policy(); assert p['target_new_share']=='0.4'
+    p=policy(); assert p['target_new_share']=='0.3'
     assert p['reference']['new_share']=='0.3' and p['reference']['returning_share']=='0.7'
     assert '非王品目前實績' in p['reference']['scope']
     assert not ready(p) and p['new_share_by_stream']=={}
@@ -92,10 +92,10 @@ with patch('mori.festival_decision_ui.calculate',return_value=answer):
     render(settings,{'projects':[],'updated_at':'test','mature_through':'2026-12-24'},'all',lambda *a,**k:None)
 ''',default_timeout=30).run()
     assert not app.exception
-    assert app.metric[0].value=='40%：60%' and app.metric[1].value=='30%：70%'
+    assert app.metric[0].value=='30%：70%' and app.metric[1].value=='30%：70%'
     assert any('非王品目前實績' in c.value for c in app.caption)
     assert any('待校準' in i.value for i in app.info)
     holder=app.session_state['festival_decision_export_deferred'][1]
     report=holder.data('CSV').decode('utf-8-sig')
-    assert 'target_new_share' in report and '0.4' in report and 'customer_mix' in report
+    assert 'target_new_share' in report and '0.3' in report and 'customer_mix' in report
     assert 'new_share_by_stream' in report

@@ -19,7 +19,8 @@ from mori.festival_decision import analyze,planning_config,LABELS,STREAMS,FINANC
 
 @st.cache_data(show_spinner=False,max_entries=12)
 def calculate(projects,through,days,cfg,expected,sources,algorithm_version=MODEL_VERSION):
-    return analyze(projects,through,days,cfg,expected,sources)
+    from mori.festival_planning import plan
+    return plan(projects,through,days,cfg,expected,sources)
 
 
 def controls(settings,persist):
@@ -62,13 +63,14 @@ def card_point(label,p,note,focus=False,tag_override=None):
 def export_report(answer,cfg,begin,end,project_ids):
     from mori.search_demand_ui import export_search_rows
     def row(p):
-        return {k:p.get(k) for k in ('budget','bookings','average_cpa','marginal_cpa','revenue','profit_estimate','extrapolated','decision','additional_cash','additional_profit_estimate','efficiency_scope','new_bookings_estimate','returning_bookings_estimate','new_share_estimate')}
+        return {k:p.get(k) for k in ('budget','bookings','average_cpa','marginal_cpa','revenue','profit_estimate','extrapolated','decision','additional_cash','additional_profit_estimate','efficiency_scope','new_bookings_estimate','returning_bookings_estimate','new_share_estimate','planning_basis','mix_validated','target_new_groups','target_returning_groups','target_new_share')}
     decisions=[{'decision':label,**row(answer[key])} for key,label,point in decision_items(answer)]
     allocations=[{'decision':label,'stream':k,**values} for key,label,point in decision_items(answer) for k,values in answer[key]['allocations'].items()]
     return bundle({'kind':'festival_two_block_decision','since':str(begin),'until':str(end),'training_project_ids':project_ids,
         'assumptions':{k:cfg[k] for k in ('ticket','party_size','cancel_rate','margin','reference_cpa','meta_fee','google_fee','vat')},
         'finance_scope':FINANCE_SCOPE,'profit_basis':'營收 × 費用後淨利率；不再扣廣告費，非因果新增利潤',
-        'customer_mix':cfg.get('customer_mix'),'planning_status':answer.get('status'),'planning_reason':answer.get('reason')},
+        'customer_mix':cfg.get('customer_mix'),'planning_status':answer.get('status'),'planning_reason':answer.get('reason'),
+        'planning_basis':answer.get('planning_basis'),'mix_validated':answer.get('mix_validated')},
         {'decisions':decisions,'allocation':allocations,'curve':[row(p) for p in answer.get('curve',[])],
          'scenarios':[row(p) for p in answer.get('scenarios',[])],'capacity':answer.get('capacities',[]),
          'efficiency_diagnosis':[{'status':answer.get('efficiency_status'),'reason':answer.get('efficiency_reason'),'budget_range':answer.get('efficiency_range')}],
@@ -125,6 +127,10 @@ def render(settings,snapshot,selected,persist,store=None):
     st.caption('不預設投入金額，從歷史強度範圍找效率點，另以邊際 CPA 搜尋加碼上限。金額皆為公司總支出。')
     with st.spinner('正在分別學習需求承接與新客成長，搜尋配置與決策點…'):
         answer=calculate(projects,through,days,cfg,expected,snapshot.get('capacities',{}).get(selected,{}),algorithm_version=MODEL_VERSION)
+    if answer.get('planning_basis')=='mixed_history_reference':
+        from mori.festival_planning_ui import render_mixed
+        render_mixed(answer,cfg,begin,end,projects,snapshot,settings,store)
+        return answer
     used=sorted(set.intersection(*(set(m['project_ids']) for m in answer.get('models',{}).values()))) if answer.get('models') else []
     st.caption('三個區塊共同通過校準：'+str(len(used))+' 檔；不足時不拼接其他模型或舊整體曲線。')
     st.markdown(section_heading('下一檔，投多少最值得？','從歷史曲線找答案，非固定金額檔位比較。'),unsafe_allow_html=True)

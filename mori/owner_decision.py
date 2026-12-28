@@ -85,6 +85,7 @@ def joint_projects(projects,cfg=None,expected_platforms=None):
         daily={}
         for c in comps:
             for r in c['rows']:
+                if not p['ad_start']<=r['date']<=p['read_through']:continue
                 values=daily.setdefault(r['date'],[Decimal(0),Decimal(0)])
                 values[0]+=dec(r['spend'])*factor(c['platform'],cfg)
                 values[1]+=dec(r['bookings'])

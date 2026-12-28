@@ -10,7 +10,7 @@ from mori.core import AppError
 from mori.investment_model import config, factor, unit_economics
 from mori.owner_decision import joint_projects
 
-VERSION = 4
+VERSION = 5
 FINANCE_SCOPE = 2_000_000.
 STREAMS = ('meta_retention','google_brand','growth')
 LABELS = {'meta_retention':'Meta 再行銷','google_brand':'Google 品牌搜尋','growth':'新客開發投放'}
@@ -44,6 +44,7 @@ def split_projects(projects, through, cfg=None, expected=None):
         totals={};baseline={};seen=set()
         for c in p['components']:
             for r in c['rows']:
+                if not p['ad_start']<=r['date']<=p['read_through']:continue
                 day=str(r['date']);key=(c['platform'],day)
                 spend,bookings=Decimal(str(r['spend'])),Decimal(str(r['bookings']))
                 a,b=totals.get(key,(Decimal(0),Decimal(0)))
@@ -52,6 +53,7 @@ def split_projects(projects, through, cfg=None, expected=None):
             if (c['platform'],c['kind']) not in {('meta','meta_retention'),('google','google_brand')}:
                 raise AppError('需求承接分類與平台不一致，暫停推估。')
             for r in c['rows']:
+                if not p['ad_start']<=r['date']<=p['read_through']:continue
                 key=(c['platform'],str(r['date']))
                 identity=(c['platform'],c['kind'],str(r['date']))
                 if identity in seen:raise AppError('需求承接每日資料重複，暫停推估。')
