@@ -94,11 +94,13 @@ def collect(provider, account, selected, since, until):
     if len(info) != 1 or not info[0].get('customer', {}).get('currencyCode') or not info[0]['customer'].get('timeZone'):
         raise AppError('搜尋量體幣別與時區尚未核對。')
     scope = f"campaign.id IN ({clause}) AND campaign.advertising_channel_type = 'SEARCH' AND segments.ad_network_type = 'SEARCH' AND segments.date BETWEEN '{since}' AND '{until}'"
-    fields = 'campaign.id, campaign.name, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share'
+    # Non-date segments referenced in WHERE must also be selected in GAQL.
+    fields = 'campaign.id, campaign.name, segments.ad_network_type, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share'
     rows = query('整段曝光流失', 'SELECT '+fields+' FROM campaign WHERE '+scope)
-    daily = query('逐日範圍核對', 'SELECT campaign.id, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros FROM campaign WHERE '+scope)
+    daily = query('逐日範圍核對', 'SELECT campaign.id, segments.date, segments.ad_network_type, metrics.impressions, metrics.clicks, metrics.cost_micros FROM campaign WHERE '+scope)
     seen = set(); totals = {}; active = {k: set() for k in selected}
     for item in daily:
+        if item.get('segments',{}).get('adNetworkType')!='SEARCH':raise AppError('搜尋每日聯播網未核對，不混入搜尋夥伴。')
         cid = str(item['campaign']['id']); day = item['segments']['date']; key = (cid, day)
         if cid not in active or key in seen or not str(since) <= day <= str(until): raise AppError('搜尋每日資料範圍或重複列尚未核對。')
         seen.add(key); m = item.get('metrics', {})
@@ -107,6 +109,7 @@ def collect(provider, account, selected, since, until):
         if values[0] > 0: active[cid].add(day)
     scenarios = []; diagnostics = []; seen = set()
     for row in rows:
+        if row.get('segments',{}).get('adNetworkType')!='SEARCH':raise AppError('搜尋整段聯播網未核對，不混入搜尋夥伴。')
         cid = str(row['campaign']['id'])
         if cid not in active or cid in seen: raise AppError('搜尋整段資料範圍或重複列尚未核對。')
         seen.add(cid)
