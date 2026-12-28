@@ -165,6 +165,9 @@
     "mori/observation.py",
     "tests/test_meta_zero_spend_bookings.py",
     "tests/test_reporting_window.py",
-    "tests/test_observation.py"
+    "tests/test_observation.py",
+    "mori/customer_mix.py",
+    "mori/customer_mix_ui.py",
+    "tests/test_customer_mix.py"
   ]
 }

@@ -10,7 +10,7 @@ from mori.core import AppError
 from mori.investment_model import config, factor, unit_economics
 from mori.owner_decision import joint_projects
 
-VERSION = 2
+VERSION = 3
 FINANCE_SCOPE = 2_000_000.
 STREAMS = ('meta_retention','google_brand','growth')
 LABELS = {'meta_retention':'Meta 再行銷','google_brand':'Google 品牌搜尋','growth':'新客開發投放'}
@@ -27,7 +27,8 @@ def settings_config(settings):
     if raw is None:
         old=model.get('economics',{})
         raw={k:old.get(k,default) for k,default in [('meta_fee','0.03'),('google_fee','0'),('vat','0.05')]}
-    return planning_config(raw)
+    from mori.customer_mix import policy
+    return planning_config({**raw, 'customer_mix': policy(model.get('customer_mix'))})
 
 
 def split_projects(projects, through, cfg=None, expected=None):
@@ -329,6 +330,9 @@ def analyze(projects,through,days,cfg=None,expected=None,sources=None):
                 warnings.append(LABELS[key]+' 量體估值低於歷史投放強度，暫不套用此量體限制。')
                 limits.pop(key)
         answer=solve_frontier(fits,days,cfg,limits)
+        if cfg.get('customer_mix') is not None:
+            from mori.customer_mix import constrain
+            answer=constrain(answer,fits,days,cfg,limits)
         historical=best_observed_week([p for p in projects if p['id'] in common],through,days,cfg,expected)
         return {**empty,**answer,'models':models,'capacities':capacities,'warnings':warnings,
             'historical_best':historical,'capacity_complete':len(limits)==2,'days':days,'through':str(through),

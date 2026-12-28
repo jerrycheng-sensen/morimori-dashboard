@@ -1,5 +1,14 @@
 # Interface conventions
 
+## User communication
+
+- Reply in Traditional Chinese. Use short, clearly separated headings such as
+  【結論】, 【執行】, and 【預估】 where relevant. Lead with the result and next action.
+- Keep the main response brief. Put optional methods and evidence in a separate
+  details section only when needed; do not repeat long explanations on every turn.
+- Distinguish completed changes, pending verification, and estimates. Do authorized
+  edits, checks and deployment without asking again for routine permission.
+
 - All current and newly added site text must use Microsoft JhengHei (微軟正黑體).
   Keep the font stack in `.streamlit/config.toml` and `assets/dashboard.css`, loaded centrally by
   `mori/dashboard.py`; include chart/canvas text when adding charts. Preserve
