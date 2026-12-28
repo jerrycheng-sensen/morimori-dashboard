@@ -119,3 +119,25 @@ render_search_demand(st.session_state.answer,60,planning_config())
     answer={**app.session_state['answer'],'status':'mix_needs_calibration','curve':[],'scenarios':[]}
     report=export_report(answer,planning_config(),date(2026,12,28),date(2027,2,25),[])
     assert report['tables']['google_search_demand'][0]['observed_cost']=='13597.64'
+
+
+def test_saved_stale_model_does_not_fetch_until_explicit_update():
+    from streamlit.testing.v1 import AppTest
+    app=AppTest.from_string('''
+import streamlit as st
+from unittest.mock import Mock,patch
+from mori.festival_ui import render_festival_model
+if 'fetches' not in st.session_state:st.session_state.fetches=0
+snapshot={'version':9,'source_signature':'old','updated_at':'2020-01-01T00:00:00+08:00',
+          'projects':[{'id':'a','name':'合成檔期','duration_days':60}]}
+store=Mock();store.read.return_value=(snapshot,'sha')
+def update(*a,**kw):
+    st.session_state.fetches+=1
+    return {'source_signature':'new','projects':[]}
+with patch('mori.festival_ui.festival_groups',return_value=[{'id':'a'}]),patch('mori.festival_ui.source_signature',return_value='new'),patch('mori.festival_ui.model_settings'),patch('mori.festival_ui.refresh_snapshot',side_effect=update):
+    render_festival_model({'festival_model':{'enabled':True}},store,Mock(),Mock())
+''').run()
+    assert not app.exception and app.session_state['fetches']==0
+    app.run();assert app.session_state['fetches']==0
+    app.button(key='festival_refresh').click().run()
+    assert not app.exception and app.session_state['fetches']==1
