@@ -189,7 +189,7 @@ def matrix(snapshot):
             status = '未找到此類活動' if not part else '實績已取得' if all(r['status'] in ('observed', 'zero_delivery') for r in part) else '本期未回傳投放資料'
             out.append({'地區': region, '類型': kind, '實績狀態': status,
                         '活動數': len(part), '可試算活動': sum(bool(r.get('scenario')) for r in part),
-                        '花費': str(sum((Decimal(r['historical']['cost']) for r in part), Decimal(0))) if part and all('historical' in r for r in part) else None})
+                        '花費': str(sum((Decimal(r['historical']['cost']) for r in part), Decimal(0))) if part and all('historical' in r for r in part) and len({r['currency'] for r in part}) == 1 else None})
     return out
 
 
@@ -198,8 +198,8 @@ def export_report(snapshot, rows):
     output = []
     for r in rows:
         output.append({k: r.get(k) for k in ('account_key', 'campaign_id', 'campaign_name', 'region', 'kind', 'currency', 'timezone', 'since', 'until', 'status', 'brand_scope', 'observed_days', 'scenario_reason')}
-                      | {'historical_' + k: v for k, v in r.get('historical', {}).items()}
-                      | {'google_search_' + k: v for k, v in r.get('google_search', {}).items()}
-                      | {'share_' + k: v for k, v in r.get('shares', {}).items()}
+                      | {'historical_' + k: r.get('historical', {}).get(k) for k in ('cost', 'cost_micros', 'impressions', 'clicks')}
+                      | {'google_search_' + k: r.get('google_search', {}).get(k) for k in ('cost', 'cost_micros', 'impressions', 'clicks')}
+                      | {'share_' + k: r.get('shares', {}).get(k) for k in ('searchImpressionShare', 'searchBudgetLostImpressionShare', 'searchRankLostImpressionShare')}
                       | {k: r.get('scenario', {}).get(k) if r.get('scenario') else None for k in ('budget_recovery_cost', 'full_eligibility_cost', 'eligible_impressions_estimate')})
     return {'metadata': {k: snapshot.get(k) for k in ('name', 'since', 'until', 'planned_until', 'updated_at', 'source', 'scope_note')}, 'tables': {'regional_brand_search': output}}

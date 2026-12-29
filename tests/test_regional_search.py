@@ -117,6 +117,7 @@ def test_cache_lease_and_six_regions_matrix_preserve_missing_as_missing():
     assert all(r['花費'] is None and r['實績狀態'] == '未找到此類活動' for r in missing)
     assert len(selected_rows(snapshot, '台中')) == 1 and selected_rows(snapshot, '高雄') == []
     assert len(p.calls) == calls
+    snapshot['accounts'][0]['rows'][0]['historical']['access_token'] = 'SHOULD_NEVER_EXPORT'
     report = export_report(snapshot, selected_rows(snapshot))
     assert report['tables']['regional_brand_search'][0]['historical_cost'] == '110.000001'
     assert not any(k in str(report) for k in ('refresh_token', 'access_token', 'account_id', '森森燒肉'))
