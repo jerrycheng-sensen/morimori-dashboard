@@ -98,6 +98,7 @@ def plan(projects, through, days, cfg=None, expected=None, sources=None):
                 'decision': '邊際CPA $'+format(target,'g'), 'efficiency_scope':'management_validation_tier',
                 'additional_cash':point['budget']-previous_tier['budget'] if previous_tier else None,
                 'additional_bookings':point['bookings']-previous_tier['bookings'] if previous_tier else None}
+            point['interval_additional_cpa']=point['additional_cash']/point['additional_bookings'] if point.get('additional_bookings') and point['additional_bookings']>0 else None
             previous_tier = point
         milestones.append({'target_marginal_cpa':target,'point':point,
             'reason':None if point else solved.get('ceiling_reason') or '交點超出財務假設範圍，未用邊界代替。'})
@@ -112,7 +113,7 @@ def plan(projects, through, days, cfg=None, expected=None, sources=None):
                  'additional_profit_estimate': point['profit_estimate']-previous['profit_estimate'] if previous else None}
         scenarios.append(point)
         previous = point
-    return {**empty, 'status': 'estimated', 'efficiency': enrich(sweet),
+    answer = {**empty, 'status': 'estimated', 'efficiency': enrich(sweet),
             'efficiency_reference': None if sweet else enrich(reference), 'ceiling': enrich(ceiling),
             'ceiling_reason': reason, 'curve': curve, 'scenarios': scenarios,
             'validation_start': validation_start, 'milestones': milestones,
@@ -120,3 +121,5 @@ def plan(projects, through, days, cfg=None, expected=None, sources=None):
             'efficiency_reason': None if sweet else '尚未辨識歷史強度範圍內的唯一最低點，先列範圍內的效率參考。',
             'training_ids': fit.get('eligible_ids', []),
             'reason': '可估整體預算參考；新舊客取得成本未校準，3：7僅列為待達成的組數目標。'}
+    from mori.festival_recommendation import brief
+    return {**answer,'decision_brief':brief(answer,projects,through,days,cfg)}
