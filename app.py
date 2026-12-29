@@ -206,8 +206,11 @@ if page == "數據總覽":
         st.info("先到「帳號與串接」新增 Meta 或 Google Ads 帳號。")
     else:
         with st.container(key='overview_mode_bar'):
-            mode=st.radio('數據總覽模式',['廣告成效','檔期投資模型'],horizontal=True,key='overview_mode',label_visibility='collapsed')
-        if mode=='檔期投資模型':
+            mode=st.radio('數據總覽模式',['廣告成效','檔期投資模型','Google 搜尋承接'],horizontal=True,key='overview_mode',label_visibility='collapsed')
+        if mode=='Google 搜尋承接':
+            from mori.regional_search_ui import render_regional_search
+            render_regional_search(settings,None if demo else store,lambda a:provider_for(a,creds))
+        elif mode=='檔期投資模型':
             from mori.festival_ui import render_festival_model
             model_store=store
             if demo:

@@ -135,6 +135,9 @@ def render_festival_model(settings,store,factory,persist):
     st.html(stylesheet())
     with st.container(key='festival_workspace'):
         st.markdown(page_header('檔期投放決策','分析需求承接與新客成長，提供效率判斷與加碼上限。','MORI / CAMPAIGN INTELLIGENCE'),unsafe_allow_html=True)
+        def open_search():
+            st.session_state.overview_mode='Google 搜尋承接'
+        st.button('查看各檔期・六地區搜尋承接',key='festival_open_search',on_click=open_search,icon=':material/travel_explore:')
         model_type=st.radio('模型類型',['檔期廣告','新店開幕','特殊專案'],horizontal=True,key='investment_model_type')
         if model_type!='檔期廣告':
             st.info(model_type+' 的獨立模型尚未啟用；不會混用檔期廣告資料或預算答案。')
