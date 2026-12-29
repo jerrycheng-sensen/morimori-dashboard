@@ -16,7 +16,8 @@ def render_mixed(answer, cfg, begin, end, projects, snapshot, settings, store):
         f'歷史混投規劃版｜總量可估，新客{share:.0%}、舊客{1-share:.0%}的達成成本尚待校準。'), unsafe_allow_html=True)
     st.info(f'兩個金額是沿用歷史混投結構的預算參考，尚未驗證能達成新客{share:.0%}、舊客{1-share:.0%}。搜尋與再行銷不直接等於舊客；PMAX也不直接視為已核實新客。')
     st.caption('實際通過曲線校準：'+str(len(answer.get('training_ids',[])))+'／'+str(len(projects))+' 檔；未通過的資料不混入預算估計。')
-    left, right = st.columns(2)
+    with st.container(key='festival_planning_cards'):
+        left, right = st.columns(2)
     sweet = answer.get('validation_start')
     with left:
         card_point('效率驗證起點', sweet,

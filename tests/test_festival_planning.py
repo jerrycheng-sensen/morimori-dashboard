@@ -187,6 +187,7 @@ def test_marginal_tiers_conserve_targets_and_are_not_a_claim_of_optimality():
     assert [p['budget'] for p in points]==sorted(p['budget'] for p in points)
     assert result['validation_start']==points[0]
     assert decision_items(result)[0][0]=='validation_start'
+    assert decision_items(result)[-1][1]=='加碼上限情境'
     for tier,p in zip(result['milestones'],points):
         assert p['marginal_cpa']==pytest.approx(tier['target_marginal_cpa'])
         assert p['efficiency_scope']=='management_validation_tier' and p['mix_validated'] is False
