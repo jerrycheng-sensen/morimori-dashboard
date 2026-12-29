@@ -63,17 +63,19 @@ def card_point(label,p,note,focus=False,tag_override=None):
 def export_report(answer,cfg,begin,end,project_ids):
     from mori.search_demand_ui import export_search_rows
     def row(p):
-        return {k:p.get(k) for k in ('budget','bookings','average_cpa','marginal_cpa','target_marginal_cpa','revenue','profit_estimate','extrapolated','decision','additional_cash','additional_bookings','additional_profit_estimate','efficiency_scope','new_bookings_estimate','returning_bookings_estimate','new_share_estimate','planning_basis','mix_validated','target_new_groups','target_returning_groups','target_new_share')}
+        return {k:p.get(k) for k in ('budget','bookings','average_cpa','marginal_cpa','target_marginal_cpa','revenue','profit_estimate','extrapolated','decision','additional_cash','additional_bookings','interval_additional_cpa','additional_profit_estimate','efficiency_scope','new_bookings_estimate','returning_bookings_estimate','new_share_estimate','planning_basis','mix_validated','target_new_groups','target_returning_groups','target_new_share')}
     decisions=[{**row(answer[key]),'decision':label} for key,label,point in decision_items(answer)]
     allocations=[{'decision':label,'stream':k,**values} for key,label,point in decision_items(answer) for k,values in answer[key]['allocations'].items()]
     return bundle({'kind':'festival_two_block_decision','since':str(begin),'until':str(end),'training_project_ids':project_ids,
         'assumptions':{k:cfg[k] for k in ('ticket','party_size','cancel_rate','margin','reference_cpa','meta_fee','google_fee','vat')},
         'finance_scope':FINANCE_SCOPE,'profit_basis':'營收 × 費用後淨利率；不再扣廣告費，非因果新增利潤',
         'customer_mix':cfg.get('customer_mix'),'planning_status':answer.get('status'),'planning_reason':answer.get('reason'),
-        'planning_basis':answer.get('planning_basis'),'mix_validated':answer.get('mix_validated')},
+        'planning_basis':answer.get('planning_basis'),'mix_validated':answer.get('mix_validated'),'model_version':MODEL_VERSION},
         {'decisions':decisions,'allocation':allocations,'curve':[row(p) for p in answer.get('curve',[])],
          'scenarios':[row(p) for p in answer.get('scenarios',[])],'capacity':answer.get('capacities',[]),
          'marginal_tiers':[{**row(t['point'] or {}),'target_marginal_cpa':t['target_marginal_cpa'],'reason':t.get('reason')} for t in answer.get('milestones',[])],
+         'management_recommendation':[{k:v for k,v in answer.get('decision_brief',{}).items() if k!='historical_rows'}],
+         'historical_budget_benchmarks':answer.get('decision_brief',{}).get('historical_rows',[]),
          'retention_proxy':answer.get('planning_context',{}).get('retention_regions',[]),
          'retention_observations':answer.get('planning_context',{}).get('retention_samples',[]),
          'growth_observations':answer.get('planning_context',{}).get('growth',[]),

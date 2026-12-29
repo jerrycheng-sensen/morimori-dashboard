@@ -167,12 +167,13 @@ render_mixed(st.session_state.answer,st.session_state.cfg,date(2027,1,1),date(20
     app.session_state['settings']=settings
     app.run()
     assert not app.exception
-    assert any('尚未驗證' in x.value for x in app.info)
+    assert any('尚未證明' in x.value for x in app.caption)
     assert any('效率驗證起點' in x.value for x in app.markdown)
     report=app.session_state['festival_decision_export_deferred'][1].data('CSV').decode('utf-8-sig')
     assert 'mixed_history_reference' in report and 'target_new_groups' in report
     assert 'mix_validated' in report
     assert 'marginal_tiers' in report and 'target_marginal_cpa' in report
+    assert 'management_recommendation' in report and 'historical_budget_benchmarks' in report
     app.run()
     assert not app.exception
 
@@ -194,6 +195,7 @@ def test_marginal_tiers_conserve_targets_and_are_not_a_claim_of_optimality():
         total,new,old=display_groups(p)
         assert new+old==total
     assert result['ceiling']['budget']==pytest.approx(points[-1]['budget'])
+    assert points[1]['interval_additional_cpa']==pytest.approx(points[1]['additional_cash']/points[1]['additional_bookings'])
     doubled=plan(flights(),'2026-09-01',120)
     assert doubled['validation_start']['budget']==pytest.approx(2*points[0]['budget'])
 

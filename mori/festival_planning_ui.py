@@ -14,8 +14,10 @@ def render_mixed(answer, cfg, begin, end, projects, snapshot, settings, store):
     share=float(answer['customer_mix']['target_new_share'])
     st.markdown(section_heading('下一檔，預算可從哪裡開始？',
         f'歷史混投規劃版｜總量可估，新客{share:.0%}、舊客{1-share:.0%}的達成成本尚待校準。'), unsafe_allow_html=True)
-    st.info(f'兩個金額是沿用歷史混投結構的預算參考，尚未驗證能達成新客{share:.0%}、舊客{1-share:.0%}。搜尋與再行銷不直接等於舊客；PMAX也不直接視為已核實新客。')
-    st.caption('實際通過曲線校準：'+str(len(answer.get('training_ids',[])))+'／'+str(len(projects))+' 檔；未通過的資料不混入預算估計。')
+    st.caption(f'先用已選檔期的混投實績做本次決策；新客{share:.0%}、舊客{1-share:.0%}另列下一檔組數目標，尚未證明成本與比例可達。')
+    st.caption('實際通過曲線校準：'+str(len(answer.get('training_ids',[])))+'／'+str(len(projects))+' 檔；未通過的曲線不混入加碼預估，已核對實績仍可作投入基準。')
+    from mori.festival_recommendation_ui import render_brief
+    render_brief(answer)
     with st.container(key='festival_planning_cards'):
         left, right = st.columns(2)
     sweet = answer.get('validation_start')
@@ -42,6 +44,7 @@ def render_mixed(answer, cfg, begin, end, projects, snapshot, settings, store):
             '公司總支出':money_text(p['budget'],'meta'),'平台訂位估計':whole(p['bookings'])+' 組',
             '平均CPA':money_text(p['average_cpa'],'meta'),'比前檔位多投':money_text(p['additional_cash'],'meta') if p.get('additional_cash') is not None else '起點',
             '增加訂位估計':whole(p['additional_bookings'])+' 組' if p.get('additional_bookings') is not None else '起點',
+            '區間加碼CPA':money_text(p['interval_additional_cpa'],'meta') if p.get('interval_additional_cpa') is not None else '起點',
             '利潤估值':money_text(p['profit_estimate'],'meta'),
             '依據':'超出歷史強度，須實投驗證' if p.get('extrapolated') else '歷史投放強度內的模型估計'})
     if tiers:st.dataframe(pd.DataFrame(tiers),hide_index=True,width='stretch')
