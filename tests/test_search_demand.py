@@ -42,6 +42,16 @@ def test_partial_observation_is_not_filled_as_full_month_or_scaled_to_60_days():
     assert p['status']=='partial_coverage' and 'budget_recovery_cost' not in p
 
 
+def test_independently_serialized_double_shares_do_not_reject_real_100_percent():
+    raw=row();raw['metrics'].update(searchImpressionShare='0.7486187845303868',
+        searchBudgetLostImpressionShare='0.2513812154696133',searchRankLostImpressionShare='0')
+    s=estimate(raw,'2026-11-01','2026-11-30',30)
+    assert s['budget_recovery_share']=='1'
+    assert s['budget_recovery_cost']==s['full_eligibility_cost']
+    raw['metrics']['searchBudgetLostImpressionShare']='0.2514'
+    with pytest.raises(AppError):estimate(raw,'2026-11-01','2026-11-30',30)
+
+
 def test_last_complete_month_honors_calendar_and_year_boundary():
     assert reference_month(date(2026,12,28))==(date(2026,11,1),date(2026,11,30))
     assert reference_month(date(2027,1,1))==(date(2026,12,1),date(2026,12,31))
