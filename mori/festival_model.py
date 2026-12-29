@@ -15,7 +15,7 @@ from mori.project_matching import verified_match, unit_identity
 from mori.festival_integrity import event_audit,bucket,model_segments,automatic_scopes,meta_projects
 
 SNAPSHOT_PATH = 'festival-model.json'
-VERSION = 11
+VERSION = 12
 
 
 def source_signature(settings):
@@ -349,6 +349,8 @@ def refresh_snapshot(store, settings, factory, now=None, force=False):
         fit=models['aggregate']['fit']
         scopes=automatic_scopes(settings,projects,catalogs)
         capacities=collect_capacity_sources(settings,factory,now,scopes=scopes)
+        from mori.planning_sources import collect as collect_planning_sources, retain_sources
+        planning_inputs=retain_sources(collect_planning_sources(store,settings,projects,catalogs,reports,factory,now),previous.get('planning_inputs',{}))
         snapshot={'version':VERSION,'source_signature':signature,'updated_at':now.isoformat(),
                   'success_date':today,'mature_through':str(through),'projects':projects,'model_projects':model_projects,'analysis_platform':'meta','fit':fit,'models':models,'capacities':capacities,'source_catalogs':catalogs,'automatic_sources':scopes,'source_warnings':source_warnings,'last_error':None}
         from mori.investment_model import investment_snapshot,history_record,json_safe,two_month_window
@@ -367,11 +369,14 @@ def refresh_snapshot(store, settings, factory, now=None, force=False):
         from mori.festival_decision import settings_config
         from mori.festival_planning import plan
         planning_cfg=settings_config(settings)
+        from mori.planning_sources import context as planning_context
+        snapshot['planning_inputs']=planning_inputs
         planning=plan(projects,through,horizon,planning_cfg,expected,capacities.get('all',{}))
+        planning['planning_context']=planning_context(planning_inputs,horizon,planning_cfg,[p['id'] for p in projects])
         snapshot['planning_decision']=json_safe({k:v for k,v in planning.items() if k not in ('curve','models','scenarios')})
         planning_record={'at':now.isoformat(),'version':planning.get('version'),'through':str(through),'days':horizon,
             'config':planning_cfg,'status':planning['status'],
-            **{k:planning.get(k) for k in ('efficiency','profit','ceiling')}}
+            **{k:planning.get(k) for k in ('efficiency','validation_start','milestones','profit','ceiling')}}
         prior=[r for r in previous.get('planning_decision_history',[]) if r['at'][:10]!=today]
         snapshot['planning_decision_history']=json_safe((prior+[planning_record])[-60:])
         owner_record={'at':now.isoformat(),'through':str(through),'days':horizon,'status':answers['status'],

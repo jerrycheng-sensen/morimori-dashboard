@@ -3,7 +3,7 @@ from decimal import Decimal,ROUND_HALF_UP
 from mori.customer_mix import policy, ready
 from mori.festival_decision import FINANCE_SCOPE, VERSION, analyze, planning_config
 from mori.investment_model import unit_economics
-from mori.owner_decision import owner_answers, metrics
+from mori.owner_decision import owner_answers, metrics, solve_answers
 
 
 def display_groups(point):
@@ -44,7 +44,7 @@ def plan(projects, through, days, cfg=None, expected=None, sources=None):
     empty = {'version': VERSION, 'planning_basis': 'mixed_history_reference',
              'customer_mix': p, 'mix_validated': False, 'status': base['status'],
              'efficiency': None, 'efficiency_reference': None, 'ceiling': None,
-             'scenarios': [], 'curve': [], 'capacities': capacities,
+             'scenarios': [], 'milestones': [], 'validation_start': None, 'curve': [], 'capacities': capacities,
              'fit': base.get('fit', {}), 'diagnostics': base.get('diagnostics', []),
              'flight_sensitivity': base.get('flight_sensitivity', {}),
              'days': days, 'through': str(through),
@@ -86,6 +86,22 @@ def plan(projects, through, days, cfg=None, expected=None, sources=None):
         ceiling = None
         reason = '門檻交點超過200萬元財務假設範圍；尚不能把200萬元當成加碼上限。'
     curve = [enrich(x) for x in base['curve'] if x['budget'] <= FINANCE_SCOPE]
+    milestones = []
+    previous_tier = None
+    for target in sorted({v for v in (50., 100., 150., float(cfg['reference_cpa'])) if v <= float(cfg['reference_cpa'])}):
+        solved = solve_answers(fit, days, target)
+        point = enrich(solved.get('ceiling'))
+        if point and point['budget'] > FINANCE_SCOPE:
+            point = None
+        if point:
+            point = {**point, 'target_marginal_cpa': target,
+                'decision': '邊際CPA $'+format(target,'g'), 'efficiency_scope':'management_validation_tier',
+                'additional_cash':point['budget']-previous_tier['budget'] if previous_tier else None,
+                'additional_bookings':point['bookings']-previous_tier['bookings'] if previous_tier else None}
+            previous_tier = point
+        milestones.append({'target_marginal_cpa':target,'point':point,
+            'reason':None if point else solved.get('ceiling_reason') or '交點超出財務假設範圍，未用邊界代替。'})
+    validation_start = milestones[0]['point'] if milestones else None
     points = [('歷史效率甜蜜點參考', enrich(sweet)) if sweet else
               ('歷史範圍效率參考', enrich(reference)), ('加碼上限情境', enrich(ceiling))]
     scenarios = []
@@ -99,6 +115,7 @@ def plan(projects, through, days, cfg=None, expected=None, sources=None):
     return {**empty, 'status': 'estimated', 'efficiency': enrich(sweet),
             'efficiency_reference': None if sweet else enrich(reference), 'ceiling': enrich(ceiling),
             'ceiling_reason': reason, 'curve': curve, 'scenarios': scenarios,
+            'validation_start': validation_start, 'milestones': milestones,
             'efficiency_range': [low*days, supported_high*days] if supported_high >= low else None,
             'efficiency_reason': None if sweet else '尚未辨識歷史強度範圍內的唯一最低點，先列範圍內的效率參考。',
             'training_ids': fit.get('eligible_ids', []),

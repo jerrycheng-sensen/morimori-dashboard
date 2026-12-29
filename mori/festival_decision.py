@@ -10,7 +10,7 @@ from mori.core import AppError
 from mori.investment_model import config, factor, unit_economics
 from mori.owner_decision import joint_projects
 
-VERSION = 5
+VERSION = 6
 FINANCE_SCOPE = 2_000_000.
 STREAMS = ('meta_retention','google_brand','growth')
 LABELS = {'meta_retention':'Meta 再行銷','google_brand':'Google 品牌搜尋','growth':'新客開發投放'}
@@ -244,7 +244,8 @@ def efficiency_on_support(fits,days,cfg,limits=None):
 def decision_items(answer):
     """One public point per distinct decision; profit estimate lives on ceiling."""
     items=[]
-    if answer.get('efficiency'):items.append(('efficiency','效率甜蜜點',answer['efficiency']))
+    if answer.get('validation_start'):items.append(('validation_start','效率驗證起點',answer['validation_start']))
+    elif answer.get('efficiency'):items.append(('efficiency','效率甜蜜點',answer['efficiency']))
     elif answer.get('efficiency_reference'):items.append(('efficiency_reference','歷史範圍效率參考',answer['efficiency_reference']))
     if answer.get('ceiling'):items.append(('ceiling','建議加碼上限',answer['ceiling']))
     return items
