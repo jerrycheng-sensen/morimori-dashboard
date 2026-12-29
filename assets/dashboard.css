@@ -340,6 +340,13 @@ body [role="tooltip"],body [role="listbox"],body [role="option"],body [data-base
 /* Budget wordmark is a full title, distinct from the overview's square icon. */
 .mori-budget-platform-brand{display:inline-flex;align-items:center;gap:12px;width:auto;height:auto;min-height:40px;flex:0 0 auto;line-height:1.35;font-size:23px;font-weight:750;color:#17421E;white-space:nowrap}
 .mori-budget-platform-brand img{display:block;flex:0 0 38px;width:38px;height:38px;object-fit:contain}
+/* Keep forecast amounts intact when the investment cards use a narrow pane. */
+@media(max-width:760px){
+  .st-key-festival_planning_cards [data-testid="stHorizontalBlock"]{flex-direction:column!important;flex-wrap:wrap!important;}
+  .st-key-festival_planning_cards [data-testid="stColumn"]{width:100%!important;min-width:0!important;flex:1 1 100%!important;}
+  .st-key-festival_planning_cards .mori-insight-tag{white-space:normal;margin-left:0;flex-basis:100%;}
+  .st-key-festival_planning_cards .mori-insight-value{white-space:nowrap;overflow-wrap:normal;font-size:clamp(30px,9vw,42px);}
+}
 .mori-budget-platform-brand .mori-budget-platform-name{display:block;white-space:nowrap;line-height:1.35}
 .mori-platform-heading{min-height:40px;row-gap:12px}
 @media(max-width:700px){.mori-budget-platform-brand{font-size:22px}}

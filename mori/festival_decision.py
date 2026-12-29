@@ -247,7 +247,7 @@ def decision_items(answer):
     if answer.get('validation_start'):items.append(('validation_start','效率驗證起點',answer['validation_start']))
     elif answer.get('efficiency'):items.append(('efficiency','效率甜蜜點',answer['efficiency']))
     elif answer.get('efficiency_reference'):items.append(('efficiency_reference','歷史範圍效率參考',answer['efficiency_reference']))
-    if answer.get('ceiling'):items.append(('ceiling','建議加碼上限',answer['ceiling']))
+    if answer.get('ceiling'):items.append(('ceiling','加碼上限情境' if answer.get('planning_basis')=='mixed_history_reference' else '建議加碼上限',answer['ceiling']))
     return items
 
 
