@@ -12,7 +12,7 @@ def make_record(point,label,cfg,begin,end,training_ids,source_at,target=''):
         'target_id':target,'decision':label,'training_ids':list(training_ids),'source_at':source_at,
         'assumptions':{k:cfg[k] for k in ('ticket','party_size','cancel_rate','margin','reference_cpa','meta_fee','google_fee','vat')},
         'customer_mix':cfg.get('customer_mix'),
-        'forecast':{k:point.get(k) for k in ('budget','bookings','revenue','profit_estimate','average_cpa','marginal_cpa','extrapolated','efficiency_scope','new_bookings_estimate','returning_bookings_estimate','new_share_estimate','planning_basis','mix_validated','target_new_groups','target_returning_groups','target_new_share')}})
+        'forecast':{k:point.get(k) for k in ('budget','bookings','revenue','profit_estimate','average_cpa','marginal_cpa','target_marginal_cpa','extrapolated','efficiency_scope','new_bookings_estimate','returning_bookings_estimate','new_share_estimate','planning_basis','mix_validated','target_new_groups','target_returning_groups','target_new_share')}})
 
 
 def save_record(store,record):

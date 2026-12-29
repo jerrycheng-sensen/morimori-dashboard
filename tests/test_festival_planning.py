@@ -168,9 +168,39 @@ render_mixed(st.session_state.answer,st.session_state.cfg,date(2027,1,1),date(20
     app.run()
     assert not app.exception
     assert any('尚未驗證' in x.value for x in app.info)
-    assert any('效率甜蜜點參考' in x.value or '效率預算參考' in x.value for x in app.markdown)
+    assert any('效率驗證起點' in x.value for x in app.markdown)
     report=app.session_state['festival_decision_export_deferred'][1].data('CSV').decode('utf-8-sig')
     assert 'mixed_history_reference' in report and 'target_new_groups' in report
     assert 'mix_validated' in report
+    assert 'marginal_tiers' in report and 'target_marginal_cpa' in report
     app.run()
     assert not app.exception
+
+
+def test_marginal_tiers_conserve_targets_and_are_not_a_claim_of_optimality():
+    from mori.festival_decision import decision_items
+    from mori.festival_planning import display_groups
+    result=plan(flights(),'2026-09-01',60)
+    assert [t['target_marginal_cpa'] for t in result['milestones']]==[50,100,150,201]
+    points=[t['point'] for t in result['milestones']]
+    assert all(points)
+    assert [p['budget'] for p in points]==sorted(p['budget'] for p in points)
+    assert result['validation_start']==points[0]
+    assert decision_items(result)[0][0]=='validation_start'
+    for tier,p in zip(result['milestones'],points):
+        assert p['marginal_cpa']==pytest.approx(tier['target_marginal_cpa'])
+        assert p['efficiency_scope']=='management_validation_tier' and p['mix_validated'] is False
+        total,new,old=display_groups(p)
+        assert new+old==total
+    assert result['ceiling']['budget']==pytest.approx(points[-1]['budget'])
+    doubled=plan(flights(),'2026-09-01',120)
+    assert doubled['validation_start']['budget']==pytest.approx(2*points[0]['budget'])
+
+
+def test_unreachable_tier_stays_missing_and_over_scope_is_not_replaced(monkeypatch):
+    def fake(*args):
+        return {'status':'estimated','fit':{'status':'estimated','k':10000,'slope':1,'amplitudes':{'all':1},
+            'ranges':{'all':[10,20]},'eligible_ids':['0']},'sweet':None,'ceiling':None,'curve':[]}
+    monkeypatch.setattr('mori.festival_planning.owner_answers',fake)
+    result=plan(flights(),'2026-09-01',60)
+    assert result['validation_start'] is None and all(t['point'] is None for t in result['milestones'])

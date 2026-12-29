@@ -63,8 +63,8 @@ def card_point(label,p,note,focus=False,tag_override=None):
 def export_report(answer,cfg,begin,end,project_ids):
     from mori.search_demand_ui import export_search_rows
     def row(p):
-        return {k:p.get(k) for k in ('budget','bookings','average_cpa','marginal_cpa','revenue','profit_estimate','extrapolated','decision','additional_cash','additional_profit_estimate','efficiency_scope','new_bookings_estimate','returning_bookings_estimate','new_share_estimate','planning_basis','mix_validated','target_new_groups','target_returning_groups','target_new_share')}
-    decisions=[{'decision':label,**row(answer[key])} for key,label,point in decision_items(answer)]
+        return {k:p.get(k) for k in ('budget','bookings','average_cpa','marginal_cpa','target_marginal_cpa','revenue','profit_estimate','extrapolated','decision','additional_cash','additional_bookings','additional_profit_estimate','efficiency_scope','new_bookings_estimate','returning_bookings_estimate','new_share_estimate','planning_basis','mix_validated','target_new_groups','target_returning_groups','target_new_share')}
+    decisions=[{**row(answer[key]),'decision':label} for key,label,point in decision_items(answer)]
     allocations=[{'decision':label,'stream':k,**values} for key,label,point in decision_items(answer) for k,values in answer[key]['allocations'].items()]
     return bundle({'kind':'festival_two_block_decision','since':str(begin),'until':str(end),'training_project_ids':project_ids,
         'assumptions':{k:cfg[k] for k in ('ticket','party_size','cancel_rate','margin','reference_cpa','meta_fee','google_fee','vat')},
@@ -73,6 +73,12 @@ def export_report(answer,cfg,begin,end,project_ids):
         'planning_basis':answer.get('planning_basis'),'mix_validated':answer.get('mix_validated')},
         {'decisions':decisions,'allocation':allocations,'curve':[row(p) for p in answer.get('curve',[])],
          'scenarios':[row(p) for p in answer.get('scenarios',[])],'capacity':answer.get('capacities',[]),
+         'marginal_tiers':[{**row(t['point'] or {}),'target_marginal_cpa':t['target_marginal_cpa'],'reason':t.get('reason')} for t in answer.get('milestones',[])],
+         'retention_proxy':answer.get('planning_context',{}).get('retention_regions',[]),
+         'retention_observations':answer.get('planning_context',{}).get('retention_samples',[]),
+         'growth_observations':answer.get('planning_context',{}).get('growth',[]),
+         'search_planning':answer.get('planning_context',{}).get('searches',[]),
+         'source_status':[{'updated_at':answer.get('planning_context',{}).get('source_updated_at'),'mix_validated':False,'diagnostics':answer.get('planning_context',{}).get('diagnostics',[])}],
          'efficiency_diagnosis':[{'status':answer.get('efficiency_status'),'reason':answer.get('efficiency_reason'),'budget_range':answer.get('efficiency_range')}],
          'historical_efficiency':[answer['historical_best']] if answer.get('historical_best') else [],
          'google_search_demand':export_search_rows(answer,(end-begin).days+1)})
@@ -127,6 +133,8 @@ def render(settings,snapshot,selected,persist,store=None):
     st.caption('不預設投入金額，從歷史強度範圍找效率點，另以邊際 CPA 搜尋加碼上限。金額皆為公司總支出。')
     with st.spinner('正在分別學習需求承接與新客成長，搜尋配置與決策點…'):
         answer=calculate(projects,through,days,cfg,expected,snapshot.get('capacities',{}).get(selected,{}),algorithm_version=MODEL_VERSION)
+    from mori.planning_sources import context as planning_context
+    answer={**answer,'planning_context':planning_context(snapshot.get('planning_inputs',{}),days,cfg,[p['id'] for p in projects])}
     if answer.get('planning_basis')=='mixed_history_reference':
         from mori.festival_planning_ui import render_mixed
         render_mixed(answer,cfg,begin,end,projects,snapshot,settings,store)
