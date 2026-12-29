@@ -174,6 +174,10 @@
     "tests/test_search_demand.py",
     "mori/festival_planning.py",
     "mori/festival_planning_ui.py",
-    "tests/test_festival_planning.py"
+    "tests/test_festival_planning.py",
+    "mori/regional_search.py",
+    "mori/regional_search_ui.py",
+    "tests/test_regional_search.py",
+    "REGIONAL_SEARCH.md"
   ]
 }
