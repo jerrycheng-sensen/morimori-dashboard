@@ -34,7 +34,9 @@ def estimate(row, since, until, observed_days):
     # API sentinel values mean <10% or >90%, not exact percentages.
     if not Decimal('.1') <= s <= 1 or b > Decimal('.9') or r > Decimal('.9'):
         raise AppError('曝光比重包含區間截尾值，不能當成精確百分比反推。')
-    if s+b > 1 or abs(s+b+r-1) > Decimal('.005'):
+    # Google serializes DOUBLE shares independently (e.g. 1.0000000000000001).
+    # Tolerate only representation noise at the bound, not a real scope excess.
+    if s+b > 1+Decimal('1e-12') or abs(s+b+r-1) > Decimal('.005'):
         raise AppError('曝光、預算流失與排名流失的範圍未一致，暫不反推。')
     impressions, clicks = number(m.get('impressions')), number(m.get('clicks'))
     raw_cost = str(m.get('costMicros', ''))
@@ -42,7 +44,8 @@ def estimate(row, since, until, observed_days):
     cost = Decimal(raw_cost) / 1_000_000
     if impressions <= 0 or clicks <= 0 or cost <= 0 or observed_days <= 0:
         raise AppError('來源尚無足夠曝光、點擊及花費，暫不反推。')
-    recover = (s+b)/s
+    recovered_share = min(s+b, Decimal(1))
+    recover = recovered_share/s
     full = 1/s
     return {'campaign_id': str(row['campaign']['id']), 'campaign_name': row['campaign'].get('name', ''),
             'since': str(start), 'until': str(end), 'reference_days': days,
@@ -50,7 +53,7 @@ def estimate(row, since, until, observed_days):
             'observed_cost': str(cost), 'observed_impressions': str(impressions), 'observed_clicks': str(clicks),
             'impression_share': str(s), 'budget_lost_share': str(b), 'rank_lost_share': str(r),
             'eligible_impressions_estimate': str(impressions/s),
-            'budget_recovery_share': str(s+b), 'budget_recovery_cost': str(cost*recover),
+            'budget_recovery_share': str(recovered_share), 'budget_recovery_cost': str(cost*recover),
             'budget_recovery_impressions': str(impressions*recover), 'budget_recovery_clicks': str(clicks*recover),
             'full_eligibility_cost': str(cost*full), 'full_eligibility_impressions': str(impressions*full),
             'full_eligibility_clicks': str(clicks*full), 'unique_people': None,

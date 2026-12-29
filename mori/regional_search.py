@@ -105,7 +105,7 @@ def collect_account(provider, account, since, until):
     search = _indexed(_query(provider, account, 'Google搜尋整段', 'SELECT segments.ad_network_type, ' + fields + ' FROM campaign WHERE ' + search_where), chosen, 'SEARCH')
     daily = _query(provider, account, '逐日對帳', 'SELECT campaign.id, segments.date, segments.ad_network_type, ' + METRICS + ' FROM campaign WHERE ' + search_where)
     try:
-        keywords = _query(provider, account, '歷史關鍵字', 'SELECT campaign.id, ad_group_criterion.keyword.text, segments.ad_network_type, metrics.impressions FROM keyword_view WHERE ' + search_where + ' AND metrics.impressions > 0')
+        keywords = _query(provider, account, '歷史關鍵字', 'SELECT campaign.id, ad_group_criterion.keyword.text, segments.ad_network_type, metrics.impressions FROM keyword_view WHERE ' + search_where + " AND campaign.status IN ('ENABLED', 'PAUSED', 'REMOVED') AND ad_group.status IN ('ENABLED', 'PAUSED', 'REMOVED') AND ad_group_criterion.status IN ('ENABLED', 'PAUSED', 'REMOVED') AND metrics.impressions > 0")
         keyword_error = None
     except AppError as exc:
         keywords, keyword_error = [], str(exc)
@@ -135,6 +135,8 @@ def collect_account(provider, account, since, until):
              'scenario_reason': '本期間未回傳活動實績；不能當作零需求。'}
         if cid in whole:
             t = _totals(whole[cid]); r.update({'historical': t, 'status': 'observed' if any(Decimal(t[k]) > 0 for k in ('cost', 'impressions', 'clicks')) else 'zero_delivery'})
+            if r['status'] == 'zero_delivery':
+                r['scenario_reason'] = 'API已回傳零投放實績；沒有可用的曝光比重，不推估零需求。'
         if cid in search:
             t = _totals(search[cid]); r['google_search'] = t
             if tuple(Decimal(t[k]) for k in ('cost_micros', 'impressions', 'clicks')) != sums.get(cid, (Decimal(0),)*3):
@@ -146,9 +148,11 @@ def collect_account(provider, account, since, until):
             # Served historical keywords, not today's enabled keyword inventory.
             branded = bool(words[cid]) and keyword_impressions[cid] == Decimal(t['impressions']) and all(w and any(t in w.casefold() for t in ('森森', 'mori')) for w in words[cid])
             r['brand_scope'] = 'historical_keywords_verified' if branded else 'needs_review'
+            nonbrand_count = sum(not w or not any(t in w.casefold() for t in ('森森', 'mori')) for w in words[cid])
+            r['keyword_audit'] = {'observed_impressions': str(keyword_impressions[cid]), 'search_impressions': t['impressions'], 'nonbrand_keyword_count': nonbrand_count}
             try:
                 if not branded:
-                    raise AppError(keyword_error or '歷史曝光關鍵字未完整核對為品牌字；保留活動實績，暫不推估純品牌量體。')
+                    raise AppError(keyword_error or ('歷史曝光關鍵字含 '+str(nonbrand_count)+' 項未辨識為品牌字；不推估純品牌量體。' if nonbrand_count else '歷史關鍵字曝光 '+str(keyword_impressions[cid])+'／搜尋曝光 '+t['impressions']+'，尚未完整對齊；保留活動實績，暫不推估純品牌量體。'))
                 r['scenario'] = estimate(search[cid], since, until, len(days[cid])); r['scenario_reason'] = None
             except AppError as exc:
                 r['scenario_reason'] = str(exc)

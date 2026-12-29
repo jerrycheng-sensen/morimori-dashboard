@@ -111,10 +111,16 @@ def render_regional_search(settings, store, factory):
                        '補預算情境總投入': s.get('budget_recovery_cost'), '100%情境總投入': s.get('full_eligibility_cost'),
                        '狀態': '可作同期間條件試算' if s else r.get('scenario_reason')})
     st.markdown(section_heading('活動實績與承接試算', '直接顯示數字。總投入包含原本花費；試算只用 Google 搜尋，排除搜尋夥伴。'), unsafe_allow_html=True)
-    _money_table(detail, 'search_campaign_table')
+    primary = ('地區', '類型', '活動整體花費', '預算流失', '補預算情境總投入', '100%情境總投入')
+    _money_table([{k: r[k] for k in primary} for r in detail], 'search_campaign_table')
+    blocked = [{'活動': r['campaign_name'], '原因': r['scenario_reason']} for r in rows if not r.get('scenario')]
+    if blocked:
+        st.caption('以下活動未試算；實際花費仍保留。')
+        st.dataframe(pd.DataFrame(blocked), hide_index=True, width='stretch')
     if not rows:
         st.info('此地區／類型尚未找到明確命名的搜尋活動，不以其他地區或零值補入。')
     with st.expander('試算明細、未納入活動與計算依據'):
+        _money_table(detail, 'search_full_details')
         st.write('活動整體花費、曝光與點擊：同期間 Google Ads 活動報表，不限定專案廣告。曝光流失試算另用 Google 搜尋實績，避免把搜尋夥伴花費配上不含夥伴的曝光比重。')
         st.write('補預算流失的總投入＝搜尋花費 ×（曝光比重＋預算流失）÷ 曝光比重。100%曝光理論總投入＝搜尋花費 ÷ 曝光比重。兩者都假設 CPC 與 CTR 不變；排名障礙不會只靠加預算消失。')
         st.write('地區依活動名稱辨識，不等於用戶實際所在縣市。僅納入「地區｜品牌核心字／品牌+門店/地區字／品牌+高意圖字」，不納入 PMAX 或一般高意圖字。活動 ID 保存於快照，未識別名稱列在下方。')
