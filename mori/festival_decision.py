@@ -10,7 +10,7 @@ from mori.core import AppError
 from mori.investment_model import config, factor, unit_economics
 from mori.owner_decision import joint_projects
 
-VERSION = 7
+VERSION = 8
 FINANCE_SCOPE = 2_000_000.
 STREAMS = ('meta_retention','google_brand','growth')
 LABELS = {'meta_retention':'Meta 再行銷','google_brand':'Google 品牌搜尋','growth':'新客開發投放'}
@@ -343,3 +343,4 @@ def analyze(projects,through,days,cfg=None,expected=None,sources=None):
             'basis':'兩區塊三條觀察曲線，數值搜尋配置與決策點；8% 為費用後利潤估值，不再扣廣告費。'}
     except (AppError,KeyError,ValueError,TypeError,OverflowError) as exc:
         return {**empty,'reason':str(exc) if isinstance(exc,AppError) else '模型資料或參數尚未完整核對，未產生替代數字。'}
+

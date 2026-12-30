@@ -103,8 +103,9 @@ def render_mixed(answer, cfg, begin, end, projects, snapshot, settings, store):
             if bounds:st.caption('各檔單獨擬合的'+label+'落差：'+money_text(bounds[0],'meta')+' — '+money_text(bounds[1],'meta')+'；非信賴區間。')
         st.caption('每日花費與每日歸因轉換的關係屬觀察模型；素材、競價、促銷、星期及轉換延遲均可能影響。回測通過不等於證明加碼會產生相同成果。')
         st.caption('200萬元是目前財務假設的適用範圍，超出時不提供上限金額。新舊客成本需後續分眾投放與結果辨識校準；桃竹案可供輔助參考，不混入檔期主模型。')
-    key=hashlib.sha256(json.dumps([snapshot.get('updated_at'),str(begin),str(end),cfg],sort_keys=True).encode()).hexdigest()
+    key=hashlib.sha256(json.dumps([snapshot.get('updated_at'),str(begin),str(end),cfg,answer.get('mix_cost_scenario')],sort_keys=True).encode()).hexdigest()
     from mori.report_exports import render_direct_downloads
     ids=answer.get('training_ids',[])
     render_direct_downloads(lambda:export_report(answer,cfg,begin,end,ids),key,key='festival_decision_export')
     saved_plans(store,answer,cfg,begin,end,[p for p in projects if p['id'] in ids],snapshot,settings)
+

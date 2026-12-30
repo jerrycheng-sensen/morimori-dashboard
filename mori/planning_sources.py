@@ -9,7 +9,7 @@ from mori.project_matching import verified_match
 from mori.retention_capacity import _pages
 from mori.search_demand import number
 
-VERSION = 1
+VERSION = 2
 AUDIENCE_PATH = 'model-evidence/meta-returning-audience-six-regions-2026-12-30.json'
 GROWTH_PATH = 'model-evidence/taozhu-meta-growth-2026-11-03-2026-12-27.json'
 
@@ -72,6 +72,8 @@ def collect(store, settings, projects, catalogs, reports, factory, now):
     audience, growth = _read(store, AUDIENCE_PATH), _read(store, GROWTH_PATH)
     result = {'version':VERSION, 'updated_at':now.isoformat(), 'audience_reference':audience,
               'retention_samples':[], 'growth':{}, 'search_snapshots':[], 'diagnostics':[]}
+    from mori.customer_mix_scenarios import EVIDENCE_PATH
+    result['customer_segments'] = _read(store, EVIDENCE_PATH)
     accounts = {a['key']:a for a in settings.get('accounts', [])}
     for p in projects:
         since, until = p['ad_start'], p['ad_end']
@@ -150,7 +152,7 @@ def retain_sources(current, previous):
         error=result['growth'].get('reason','本次未取得完整來源。')
         result['growth']={**copy.deepcopy(previous['growth']),'retained':True,
             'observed_at':previous['growth'].get('observed_at') or previous.get('updated_at'),'last_error':error}
-    for name in ('audience_reference','search_snapshots'):
+    for name in ('audience_reference','search_snapshots','customer_segments'):
         if not result.get(name) and previous.get(name):
             result[name]=copy.deepcopy(previous[name])
             result['diagnostics'].append({'source':name,'reason':'本次未完整取得，沿用上次來源日期。'})
@@ -215,3 +217,4 @@ def context(inputs, days, cfg, project_ids=None):
             'audience_provided_on':inputs.get('audience_reference',{}).get('provided_on'),'searches':searches,
             'diagnostics':inputs.get('diagnostics',[]),'mix_validated':False,
             'basis':'歷史混投成本代理與明示強度換算；新舊客3:7仍為待驗證目標，未用承接預算修飾整體曲線上限。'}
+

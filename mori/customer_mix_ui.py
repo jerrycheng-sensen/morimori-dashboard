@@ -15,6 +15,13 @@ def render_policy(settings, persist):
     a.metric('本次帶客目標｜新客：舊客', f'{share:.0%}：{1-share:.0%}')
     b.metric('外部經營參考｜新客：舊客', '30%：70%')
     st.caption('目標為新客到店組數：舊客到店組數；目前以雙平台轉換組數規劃。30：70是結果目標，不是預算分配，也不是已查得的歷史比例。')
+    st.caption('快速設定本次組數目標；下方另比較三種比例的成本情境。')
+    for column, value, label in zip(st.columns(3), ('0.3','0.4','0.5'), ('新客：舊客 3:7','新客：舊客 4:6','新客：舊客 5:5')):
+        if column.button(label, key='festival_mix_preset_'+value, width='stretch',
+                         type='primary' if abs(share-float(value))<1e-9 else 'secondary'):
+            updated = copy.deepcopy(settings)
+            updated.setdefault('festival_model', {})['customer_mix'] = policy({**p,'target_new_share':value})
+            persist(updated, notice=label+' 組數目標已儲存；未變更廣告投放。', keep_budget_view=True)
     with st.popover('新舊客目標與依據', icon=':material/groups:', width='stretch'):
         st.markdown('**外部參考：高端訓談新客三成、舊客七成**')
         st.caption(REFERENCE['label']+' · '+REFERENCE['published'])
@@ -57,3 +64,4 @@ def render_reference(answer):
         for key, label in (('efficiency', '原平均成本最低配置'), ('efficiency_reference', '原歷史效率參考'), ('ceiling', '原邊際門檻配置')):
             point = refs.get(key)
             if point: st.write(label+'：$'+format(round(point['budget']), ',')+'；模型訂位 '+format(round(point['bookings']), ',')+' 組')
+
