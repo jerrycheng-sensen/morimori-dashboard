@@ -5,7 +5,7 @@ import streamlit as st
 
 from mori.interface import brand_html
 
-APP_VERSION = '2026.12.30.103'
+APP_VERSION = '2026.12.30.104'
 PAGES = (
     ('數據總覽', 'space_dashboard'),
     ('專案預算', 'account_balance_wallet'),
@@ -52,4 +52,5 @@ def render_workspace_shell(*, demo=False):
             st.caption('「重新載入設定」只更新設定，不等於更新廣告數據。')
             st.caption('系統版本：' + APP_VERSION)
     return page
+
 

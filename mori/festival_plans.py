@@ -11,7 +11,7 @@ def make_record(point,label,cfg,begin,end,training_ids,source_at,target=''):
     return json_safe({'model_version':VERSION,'id':uuid.uuid4().hex,'created_at':datetime.now(TAIPEI).isoformat(),'since':str(begin),'until':str(end),
         'target_id':target,'decision':label,'training_ids':list(training_ids),'source_at':source_at,
         'assumptions':{k:cfg[k] for k in ('ticket','party_size','cancel_rate','margin','reference_cpa','meta_fee','google_fee','vat')},
-        'customer_mix':cfg.get('customer_mix'),
+        'customer_mix':cfg.get('customer_mix'), 'scenario_details':point.get('scenario_details'),
         'forecast':{k:point.get(k) for k in ('budget','bookings','revenue','profit_estimate','average_cpa','marginal_cpa','target_marginal_cpa','extrapolated','efficiency_scope','new_bookings_estimate','returning_bookings_estimate','new_share_estimate','planning_basis','mix_validated','target_new_groups','target_returning_groups','target_new_share')}})
 
 
@@ -26,6 +26,8 @@ def reconcile(record,projects,through):
     forecast=record['forecast'];row={'保存時間':record['created_at'],'開始':record['since'],'結束':record['until'],
         '採用方案':record['decision'],'預估公司支出':forecast['budget'],'預估訂位':forecast['bookings'],
         '預估利潤估值':forecast['profit_estimate'],'對帳狀態':'尚未指定檔期'}
+    if forecast.get('planning_basis') == 'fixed_cost_sensitivity':
+        return {**row,'對帳狀態':'新舊客成本情境，待同範圍分群實績核對'}
     target=next((p for p in projects if p['id']==record.get('target_id')),None)
     if not record.get('target_id'):return row
     if target is None:return {**row,'對帳狀態':'尚無對應檔期實績'}
@@ -43,3 +45,4 @@ def reconcile(record,projects,through):
     return {**row,'對帳狀態':'已核對平台實績','新舊客實績核對':'尚無顧客身分資料，未驗證目標比例' if record.get('customer_mix') else '原預測未設定新舊客目標','實績換算公司支出':float(cash),'平台實際訂位':float(bookings),
         '訂位預測差異':float(bookings)-float(forecast['bookings']),
         '原假設換算實績利潤估值':float(profit)}
+

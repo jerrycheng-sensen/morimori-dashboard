@@ -70,9 +70,11 @@ def export_report(answer,cfg,begin,end,project_ids):
         'assumptions':{k:cfg[k] for k in ('ticket','party_size','cancel_rate','margin','reference_cpa','meta_fee','google_fee','vat')},
         'finance_scope':FINANCE_SCOPE,'profit_basis':'營收 × 費用後淨利率；不再扣廣告費，非因果新增利潤',
         'customer_mix':cfg.get('customer_mix'),'planning_status':answer.get('status'),'planning_reason':answer.get('reason'),
-        'planning_basis':answer.get('planning_basis'),'mix_validated':answer.get('mix_validated'),'model_version':MODEL_VERSION},
+        'planning_basis':answer.get('planning_basis'),'mix_validated':answer.get('mix_validated'),'model_version':MODEL_VERSION,
+        'mix_cost_scenario':{k:v for k,v in answer.get('mix_cost_scenario',{}).items() if k!='rows'}},
         {'decisions':decisions,'allocation':allocations,'curve':[row(p) for p in answer.get('curve',[])],
          'scenarios':[row(p) for p in answer.get('scenarios',[])],'capacity':answer.get('capacities',[]),
+         'customer_mix_cost_scenarios':answer.get('mix_cost_scenario',{}).get('rows',[]),
          'marginal_tiers':[{**row(t['point'] or {}),'target_marginal_cpa':t['target_marginal_cpa'],'reason':t.get('reason')} for t in answer.get('milestones',[])],
          'management_recommendation':[{k:v for k,v in answer.get('decision_brief',{}).items() if k!='historical_rows'}],
          'historical_budget_benchmarks':answer.get('decision_brief',{}).get('historical_rows',[]),
@@ -137,6 +139,9 @@ def render(settings,snapshot,selected,persist,store=None):
         answer=calculate(projects,through,days,cfg,expected,snapshot.get('capacities',{}).get(selected,{}),algorithm_version=MODEL_VERSION)
     from mori.planning_sources import context as planning_context
     answer={**answer,'planning_context':planning_context(snapshot.get('planning_inputs',{}),days,cfg,[p['id'] for p in projects])}
+    from mori.customer_mix_scenarios_ui import render_scenarios
+    answer['mix_cost_scenario'] = render_scenarios(answer,cfg,snapshot.get('planning_inputs',{}),settings,persist,store,begin,end,snapshot)
+    answer['mix_cost_scenario'] = answer['mix_cost_scenario'] or {}
     if answer.get('planning_basis')=='mixed_history_reference':
         from mori.festival_planning_ui import render_mixed
         render_mixed(answer,cfg,begin,end,projects,snapshot,settings,store)
@@ -155,7 +160,7 @@ def render(settings,snapshot,selected,persist,store=None):
     st.caption('利潤估值＝訂位 ×（1−取消率）× 每組人數 × 每人客單價 × 費用後淨利率；不重複扣廣告費。平台訂位可能重複歸因，非實際去重或因果新增獲利。')
     if answer.get('status')!='estimated':
         st.info(answer.get('reason','資料尚未足以推估。'))
-        source=hashlib.sha256(json.dumps([MODEL_VERSION,snapshot.get('updated_at'),selected,str(begin),str(end),cfg],sort_keys=True).encode()).hexdigest()
+        source=hashlib.sha256(json.dumps([MODEL_VERSION,snapshot.get('updated_at'),selected,str(begin),str(end),cfg,answer.get('mix_cost_scenario')],sort_keys=True).encode()).hexdigest()
         render_direct_downloads(lambda:export_report(answer,cfg,begin,end,used),source,key='festival_decision_export')
     else:
         if not answer.get('efficiency'):st.info(answer.get('efficiency_reason'))
@@ -202,7 +207,7 @@ def render(settings,snapshot,selected,persist,store=None):
             {'data':{'values':[{'門檻':float(cfg['reference_cpa'])}]},'mark':{'type':'rule','strokeDash':[4,4],'color':'#9f604c'},'encoding':{'y':{'field':'門檻','type':'quantitative'}}},
             {'data':{'values':markers('average_cpa')},'mark':{'type':'text','dy':-12,'fontSize':16},'encoding':{'x':{'field':'總預算','type':'quantitative'},'y':{'field':'average_cpa','type':'quantitative'},'text':{'field':'決策點'}}}], 'config':base},width='stretch')
         st.caption('曲線為容許外推的加碼配置；效率點另限定歷史強度內比較。CPA 圖聚焦管理門檻附近，完整數值可下載。')
-        source=hashlib.sha256(json.dumps([MODEL_VERSION,snapshot.get('updated_at'),selected,str(begin),str(end),cfg],sort_keys=True).encode()).hexdigest()
+        source=hashlib.sha256(json.dumps([MODEL_VERSION,snapshot.get('updated_at'),selected,str(begin),str(end),cfg,answer.get('mix_cost_scenario')],sort_keys=True).encode()).hexdigest()
         render_direct_downloads(lambda:export_report(answer,cfg,begin,end,used),source,key='festival_decision_export')
     from mori.search_demand_ui import render_search_demand
     render_search_demand(answer,days,cfg)
@@ -237,3 +242,4 @@ def render(settings,snapshot,selected,persist,store=None):
         st.caption('新客開發是排除具名再行銷轉換及品牌搜尋後的其餘投放，含上層廣告；不表示每位訂位者均為已核實新客。三條曲線為歷史觀察情境，未控制未來促銷、競價、季節變化或識別跨渠道因果助攻。')
     saved_plans(store,answer,cfg,begin,end,[p for p in projects if p['id'] in used],snapshot,settings)
     return answer
+
