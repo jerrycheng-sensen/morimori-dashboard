@@ -89,3 +89,13 @@ def test_manual_workflow_refresh_bypasses_cache_but_schedule_does_not(monkeypatc
     monkeypatch.setenv('GITHUB_EVENT_NAME','schedule')
     assert module.main()==0
     assert calls==[True,False]
+
+
+def test_global_rate_limit_preserves_source_date_and_reports_latest_attempt():
+    s,g,factory=setup();good=refresh_snapshot(Store(),s,factory,datetime(2026,11,28,tzinfo=TAIPEI))
+    failed={**good,'last_attempt':'2026-11-29T10:00:00+08:00',
+        'last_error':'Meta API 請求量已達限制（代碼4）'}
+    selected,status=view(failed,s)
+    assert status['retained'] and status['last_attempt']==failed['last_attempt']
+    assert selected['updated_at']==good['updated_at'] and selected['projects']==good['projects']
+    assert status['diagnostics'][-1]['reason']==failed['last_error']
