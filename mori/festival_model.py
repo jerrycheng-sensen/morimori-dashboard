@@ -413,7 +413,8 @@ def main():
             print('Festival model status: disabled')
             return 0
         credentials=resolve_credentials(credentials_from_env(),store,os.environ.get('CREDENTIALS_KEY',''))
-        result=refresh_snapshot(store,settings,lambda a:provider_for(a,credentials))
+        result=refresh_snapshot(store,settings,lambda a:provider_for(a,credentials),
+            force=os.environ.get('GITHUB_EVENT_NAME')=='workflow_dispatch')
         print('Festival model status:', 'retained-last-result' if result.get('last_error') else result.get('fit',{}).get('status','unavailable'))
         decision=result.get('owner_decision',{})
         # Operational readiness only; business amounts/credentials stay private.
