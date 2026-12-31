@@ -333,16 +333,17 @@ def refresh_snapshot(store, settings, factory, now=None, force=False):
     if not force and previous.get('source_signature')==signature and previous.get('updated_at') and now-datetime.fromisoformat(previous['updated_at'])<timedelta(hours=1):
         return previous
     try:
-        reports={};source_warnings=[]
+        reports={};source_warnings=[];source_diagnostics=[]
         from mori.retention_capacity import collect_capacity_sources,collect_catalogs
         catalogs=collect_catalogs(settings,factory)
         festival_ids={g['id'] for g in festival_groups(settings)}
         has_meta=any(a['platform']=='meta' and any(p['account_key']==a['key'] and p.get('group_id') in festival_ids for p in settings['projects']) for a in settings['accounts'])
         meta_raw=collect_projects(settings,factory,now,platforms={'meta'},reports=reports,catalogs=catalogs) if has_meta else []
         try: projects=collect_projects(settings,factory,now,reports=reports,catalogs=catalogs)
-        except AppError:
+        except AppError as exc:
             if not meta_raw: raise
             projects=meta_raw;source_warnings.append('Google 歷史明細本次未完整取得；Meta 購買模型照常更新，Google 未取得資料不當成零。')
+            source_diagnostics.append({'platform':'google','reason':str(exc),'attempted_at':now.isoformat()})
         through=now.astimezone(TAIPEI).date()-timedelta(days=4)
         model_projects=meta_projects(meta_raw or projects)
         models=build_models(model_projects,through)
@@ -353,6 +354,12 @@ def refresh_snapshot(store, settings, factory, now=None, force=False):
         planning_inputs=retain_sources(collect_planning_sources(store,settings,projects,catalogs,reports,factory,now),previous.get('planning_inputs',{}))
         snapshot={'version':VERSION,'source_signature':signature,'updated_at':now.isoformat(),
                   'success_date':today,'mature_through':str(through),'projects':projects,'model_projects':model_projects,'analysis_platform':'meta','fit':fit,'models':models,'capacities':capacities,'source_catalogs':catalogs,'automatic_sources':scopes,'source_warnings':source_warnings,'last_error':None}
+        from mori.decision_sources import retain, view
+        snapshot['source_diagnostics']=source_diagnostics
+        snapshot['decision_source']=retain(snapshot,previous,settings)
+        decision_snapshot, decision_status=view(snapshot,settings)
+        decision_projects=decision_snapshot['projects']
+        decision_through=decision_snapshot['mature_through']
         from mori.investment_model import investment_snapshot,history_record,json_safe,two_month_window
         horizon=60
         investment=investment_snapshot(projects,through,horizon,settings.get('festival_model',{}).get('economics'),now.astimezone(TAIPEI).date())
@@ -363,23 +370,25 @@ def refresh_snapshot(store, settings, factory, now=None, force=False):
         snapshot['investment_history']=(history+[record])[-120:]
         from mori.owner_decision import owner_answers
         accounts={a['key']:a for a in settings['accounts']}
-        expected={p['id']:{accounts[plan['account_key']]['platform'] for plan in settings['projects'] if plan.get('group_id')==p['id']} for p in projects}
-        answers=owner_answers(projects,through,horizon,settings.get('festival_model',{}).get('economics'),expected)
+        expected={p['id']:{accounts[plan['account_key']]['platform'] for plan in settings['projects'] if plan.get('group_id')==p['id']} for p in decision_projects}
+        answers=owner_answers(decision_projects,decision_through,horizon,settings.get('festival_model',{}).get('economics'),expected)
         snapshot['owner_decision']=json_safe({k:v for k,v in answers.items() if k not in ('curve','fit')})
         from mori.festival_decision import settings_config
         from mori.festival_planning import plan
         planning_cfg=settings_config(settings)
         from mori.planning_sources import context as planning_context
         snapshot['planning_inputs']=planning_inputs
-        planning=plan(projects,through,horizon,planning_cfg,expected,capacities.get('all',{}))
+        planning=plan(decision_projects,decision_through,horizon,planning_cfg,expected,capacities.get('all',{}))
+        planning['decision_source_status']=decision_status
         planning['planning_context']=planning_context(planning_inputs,horizon,planning_cfg,[p['id'] for p in projects])
         snapshot['planning_decision']=json_safe({k:v for k,v in planning.items() if k not in ('curve','models','scenarios')})
-        planning_record={'at':now.isoformat(),'version':planning.get('version'),'through':str(through),'days':horizon,
+        planning_record={'at':now.isoformat(),'version':planning.get('version'),'through':str(decision_through),'days':horizon,
+            'source_at':decision_snapshot.get('updated_at'),'retained_source':bool(decision_status),
             'config':planning_cfg,'status':planning['status'],
             **{k:planning.get(k) for k in ('efficiency','validation_start','milestones','profit','ceiling')}}
         prior=[r for r in previous.get('planning_decision_history',[]) if r['at'][:10]!=today]
         snapshot['planning_decision_history']=json_safe((prior+[planning_record])[-60:])
-        owner_record={'at':now.isoformat(),'through':str(through),'days':horizon,'status':answers['status'],
+        owner_record={'at':now.isoformat(),'through':str(decision_through),'days':horizon,'status':answers['status'],
                       'ceiling':answers.get('ceiling'),'sweet':answers.get('sweet')}
         old=[r for r in previous.get('owner_decision_history',[]) if r['at'][:10]!=owner_record['at'][:10]]
         snapshot['owner_decision_history']=(old+[owner_record])[-120:]

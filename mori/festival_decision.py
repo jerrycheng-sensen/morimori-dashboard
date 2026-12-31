@@ -10,7 +10,7 @@ from mori.core import AppError
 from mori.investment_model import config, factor, unit_economics
 from mori.owner_decision import joint_projects
 
-VERSION = 8
+VERSION = 9
 FINANCE_SCOPE = 2_000_000.
 STREAMS = ('meta_retention','google_brand','growth')
 LABELS = {'meta_retention':'Meta 再行銷','google_brand':'Google 品牌搜尋','growth':'新客開發投放'}

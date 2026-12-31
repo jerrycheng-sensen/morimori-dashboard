@@ -69,6 +69,7 @@ def export_report(answer,cfg,begin,end,project_ids):
     return bundle({'kind':'festival_two_block_decision','since':str(begin),'until':str(end),'training_project_ids':project_ids,
         'assumptions':{k:cfg[k] for k in ('ticket','party_size','cancel_rate','margin','reference_cpa','meta_fee','google_fee','vat')},
         'finance_scope':FINANCE_SCOPE,'profit_basis':'營收 × 費用後淨利率；不再扣廣告費，非因果新增利潤',
+        'decision_source_status':answer.get('decision_source_status'),
         'customer_mix':cfg.get('customer_mix'),'planning_status':answer.get('status'),'planning_reason':answer.get('reason'),
         'planning_basis':answer.get('planning_basis'),'mix_validated':answer.get('mix_validated'),'model_version':MODEL_VERSION,
         'mix_cost_scenario':{k:v for k,v in answer.get('mix_cost_scenario',{}).items() if k!='rows'}},
@@ -112,6 +113,13 @@ def saved_plans(store,answer,cfg,begin,end,projects,snapshot,settings):
 
 
 def render(settings,snapshot,selected,persist,store=None):
+    from mori.decision_sources import view
+    snapshot, retained_source = view(snapshot,settings)
+    if retained_source:
+        st.warning('本次Google讀取未完成。兩張歷史主卡沿用 '+retained_source['updated_at']+
+            ' 的完整雙平台來源；不是最新重抓結果，也不是已校準3:7的預算上限。')
+        for issue in retained_source.get('diagnostics',[]):
+            st.caption('讀取診斷：'+issue.get('reason','來源未完整取得。'))
     from mori.customer_mix_ui import render_policy,render_reference
     render_policy(settings,persist)
     cfg=controls(settings,persist)
@@ -138,7 +146,8 @@ def render(settings,snapshot,selected,persist,store=None):
     with st.spinner('正在分別學習需求承接與新客成長，搜尋配置與決策點…'):
         answer=calculate(projects,through,days,cfg,expected,snapshot.get('capacities',{}).get(selected,{}),algorithm_version=MODEL_VERSION)
     from mori.planning_sources import context as planning_context
-    answer={**answer,'planning_context':planning_context(snapshot.get('planning_inputs',{}),days,cfg,[p['id'] for p in projects])}
+    answer={**answer,'planning_context':planning_context(snapshot.get('planning_inputs',{}),days,cfg,[p['id'] for p in projects]),
+            'decision_source_status':snapshot.get('decision_source_status')}
     from mori.customer_mix_scenarios_ui import render_scenarios
     answer['mix_cost_scenario'] = render_scenarios(answer,cfg,snapshot.get('planning_inputs',{}),settings,persist,store,begin,end,snapshot)
     answer['mix_cost_scenario'] = answer['mix_cost_scenario'] or {}

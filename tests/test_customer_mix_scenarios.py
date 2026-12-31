@@ -136,3 +136,23 @@ st.session_state.result=out
     assert not at.exception and at.session_state.result['mode'] == 'bookings'
     budgets = [Decimal(r['budget']) for r in at.session_state.result['rows']]
     assert len(set(budgets)) == 3
+
+
+def test_missing_historical_anchor_never_becomes_a_1000_dollar_budget():
+    from streamlit.testing.v1 import AppTest
+    e,inputs=fixture();inputs['customer_segments']=e
+    app='''
+import streamlit as st
+from datetime import date
+from mori.customer_mix_scenarios_ui import render_scenarios
+from mori.festival_decision import planning_config
+out=render_scenarios({'customer_mix':{'target_new_share':'0.3'}},planning_config(),st.session_state.inputs,{},lambda *a,**kw:None,None,date(2027,1,1),date(2027,3,1),{})
+st.session_state.result=out
+'''
+    at=AppTest.from_string(app,default_timeout=20);at.session_state.inputs=inputs;at.run()
+    assert not at.exception and at.session_state.result is None
+    assert at.number_input[0].value is None
+    at.radio[0].set_value('bookings').run()
+    assert at.number_input[0].value==1000 and at.session_state.result['mode']=='bookings'
+    at.radio[0].set_value('budget').run()
+    assert at.number_input[0].value is None and at.session_state.result is None

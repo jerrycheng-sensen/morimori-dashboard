@@ -70,3 +70,10 @@
 - 分群數據只保存在私有狀態庫及快照。來源期間、檔案雜湊、分群定義與對應方式隨下載和保存一起保留。切換情境不查廣告API；既有加碼模型及8%費用後淨利口徑分開保留。超出200萬元財務假設範圍不提供利潤估值。
 - 顯示整數的分項守恆；下載與保存保留原始計算精度。比例情境的對帳等待同範圍分群實績，不與雙平台總量硬比為已達標。
 
+# Partial refresh recovery (.105 / derived model 9)
+
+- Preserve a separate complete decision cohort, with its source signature, API date and maturity cutoff. If Google fails, current Meta observations keep updating while decision cards use the entire last compatible cross-platform cohort. Never splice new Meta and old Google.
+- Reuse requires all configured festival projects, expected platforms, matching source signature, TWD and checked booking events. A configuration change or missing prior cohort fails closed. A later complete refresh replaces the retained cohort atomically.
+- Show retained source date and partial-refresh diagnostics in UI and export. Capture the sanitized application error previously swallowed by the Google fallback. Source failure is not a failed backtest.
+- Missing budget anchors remain empty; do not silently default a cash scenario to $1,000. Fixed booking goals retain their distinct explicitly labelled input.
+

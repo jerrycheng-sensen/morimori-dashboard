@@ -38,7 +38,9 @@ def render_scenarios(answer, cfg, inputs, settings, persist, store, begin, end, 
     mode = saved.get('mode', 'budget')
     if mode not in ('budget', 'bookings'): mode = 'budget'
     # The amount is an explicit scenario input, never a newly inferred optimum.
-    initial = float(saved.get('amount') or (round(anchor) if anchor and mode == 'budget' else 1000))
+    defaults = {'budget':float(round(anchor)) if anchor else None,'bookings':1000.}
+    if saved.get('amount') is not None:
+        defaults[mode] = float(saved['amount'])
     with st.popover('比例情境的成本與預算假設', icon=':material/tune:', width='stretch'):
         case_id = st.selectbox('新舊客成本來源', list(by_id), index=list(by_id).index(default),
             format_func=lambda x:by_id[x]['label'], key='mix_scenario_case')
@@ -49,16 +51,19 @@ def render_scenarios(answer, cfg, inputs, settings, persist, store, begin, end, 
             format_func=lambda x:'同一筆公司預算，比較訂位組數' if x == 'budget' else '同一個訂位目標，比較公司預算',
             key='mix_scenario_mode')
         amount = st.number_input('公司預算（含稅及服務費）' if mode == 'budget' else '平台轉換組數目標',
-            min_value=1., value=initial if mode == saved.get('mode','budget') else 1000.,
+            min_value=1., value=defaults[mode],
             step=1000. if mode == 'budget' else 100., key='mix_scenario_amount_'+mode)
         if anchor and not saved:
             st.caption('預算初值沿用兩檔日均換算的本次投入基準，只作比較金額；不是Meta已證實的承接量或新舊客建議上限。')
         st.caption('雙平台情境會暫用同一組Meta成本代理Google，屬額外假設；搜尋需求不代表舊客，且未查得Google分群CPA。')
-        if st.button('儲存比例情境假設', key='mix_scenario_persist', width='stretch'):
+        if st.button('儲存比例情境假設', key='mix_scenario_persist', width='stretch',disabled=amount is None):
             updated = copy.deepcopy(settings)
             updated.setdefault('festival_model', {})['mix_scenario'] = {
                 'case_id':case_id, 'scope':scope, 'mode':mode, 'amount':str(amount)}
             persist(updated, notice='比例情境假設已儲存；未變更廣告投放。', keep_budget_view=True)
+    if amount is None:
+        st.info('完整歷史投入基準暫缺。請輸入要比較的公司預算；系統不自動填入$1,000或把它當成預算建議。')
+        return None
     case = {**by_id[case_id], 'scope':scope}
     result = compare(case, mode, amount, cfg, answer['customer_mix']['target_new_share'])
     result['source'] = {k:evidence.get(k) for k in ('source_library_id','sha256','since','until','imported_at','mapping_basis','returning_definition','new_definition','scope')}
