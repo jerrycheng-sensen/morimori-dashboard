@@ -116,7 +116,7 @@ def render(settings,snapshot,selected,persist,store=None):
     from mori.decision_sources import view
     snapshot, retained_source = view(snapshot,settings)
     if retained_source:
-        st.warning('本次Google讀取未完成。兩張歷史主卡沿用 '+retained_source['updated_at']+
+        st.warning('平台資料未完整更新。兩張歷史主卡沿用 '+retained_source['updated_at']+
             ' 的完整雙平台來源；不是最新重抓結果，也不是已校準3:7的預算上限。')
         for issue in retained_source.get('diagnostics',[]):
             st.caption('讀取診斷：'+issue.get('reason','來源未完整取得。'))

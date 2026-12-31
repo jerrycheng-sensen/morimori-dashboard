@@ -55,11 +55,15 @@ def view(snapshot, settings):
     retained = snapshot.get('decision_source')
     if not valid(retained,snapshot.get('source_signature'),settings):
         return snapshot, None
-    if retained.get('updated_at') == snapshot.get('updated_at'):
+    if retained.get('updated_at') == snapshot.get('updated_at') and not snapshot.get('last_error'):
         return snapshot, None
+    diagnostics=copy.deepcopy(retained.get('diagnostics',[]))
+    if snapshot.get('last_error'):
+        diagnostics.append({'platform':'refresh','reason':snapshot['last_error'],
+                            'attempted_at':snapshot.get('last_attempt')})
     provenance = {'retained':True,'updated_at':retained['updated_at'],
         'mature_through':retained['mature_through'],
-        'last_attempt':retained.get('last_attempt') or snapshot.get('updated_at'),
-        'diagnostics':retained.get('diagnostics',[])}
+        'last_attempt':snapshot.get('last_attempt') or retained.get('last_attempt') or snapshot.get('updated_at'),
+        'diagnostics':diagnostics}
     return {**snapshot, **{k:retained[k] for k in ('projects','updated_at','mature_through')},
             'decision_source_status':provenance}, provenance
