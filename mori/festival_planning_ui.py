@@ -15,7 +15,10 @@ def render_mixed(answer, cfg, begin, end, projects, snapshot, settings, store):
     st.markdown(section_heading('下一檔，預算可從哪裡開始？',
         f'歷史混投規劃版｜總量可估，新客{share:.0%}、舊客{1-share:.0%}的達成成本尚待校準。'), unsafe_allow_html=True)
     st.caption(f'先用已選檔期的混投實績做本次決策；新客{share:.0%}、舊客{1-share:.0%}另列下一檔組數目標，尚未證明成本與比例可達。')
-    st.caption('實際通過曲線校準：'+str(len(answer.get('training_ids',[])))+'／'+str(len(projects))+' 檔；未通過的曲線不混入加碼預估，已核對實績仍可作投入基準。')
+    if answer.get('status') == 'missing':
+        st.caption('來源未完整取得，尚不能進行雙平台曲線校準；不表示兩檔歷史都未通過回測。')
+    else:
+        st.caption('實際通過曲線校準：'+str(len(answer.get('training_ids',[])))+'／'+str(len(projects))+' 檔；未通過的曲線不混入加碼預估，已核對實績仍可作投入基準。')
     from mori.festival_recommendation_ui import render_brief
     render_brief(answer)
     with st.container(key='festival_planning_cards'):
@@ -29,8 +32,10 @@ def render_mixed(answer, cfg, begin, end, projects, snapshot, settings, store):
         card_point('加碼上限情境', answer.get('ceiling'),
             '新增訂位的邊際CPA觸及 '+money_text(cfg['reference_cpa'],'meta')+' 的試算交點；須分段驗證。',
             True, tag_override='模型外推，待實投驗證' if (answer.get('ceiling') or {}).get('extrapolated') else '混投歷史情境')
-    if not sweet: st.warning(answer.get('reason') or answer.get('efficiency_reason') or '歷史曲線尚未通過校準。')
-    if not answer.get('ceiling'): st.warning(answer.get('ceiling_reason') or answer.get('reason') or '尚無可驗證的上限交點。')
+    warnings=[]
+    if not sweet: warnings.append(answer.get('reason') or answer.get('efficiency_reason') or '歷史曲線尚未通過校準。')
+    if not answer.get('ceiling'): warnings.append(answer.get('ceiling_reason') or answer.get('reason') or '尚無可驗證的上限交點。')
+    for warning in dict.fromkeys(warnings):st.warning(warning)
     st.caption(f"金額為含設定稅率、服務費的公司支出。利潤估值＝平台轉換×{1-float(cfg['cancel_rate']):.0%}×{cfg['party_size']}人×{money_text(cfg['ticket'],'meta')}×{float(cfg['margin']):.0%}；淨利率已含廣告成本，不再扣一次。這不是已證實的新增獲利。")
     st.markdown(section_heading('分段加碼：哪個效率界線適合這次投資？',
         '邊際CPA是再增加一組訂位的估計成本，與整檔平均CPA不同；各檔位是可比較情境。'),unsafe_allow_html=True)

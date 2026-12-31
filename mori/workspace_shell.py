@@ -5,7 +5,7 @@ import streamlit as st
 
 from mori.interface import brand_html
 
-APP_VERSION = '2026.12.30.104'
+APP_VERSION = '2026.12.31.105'
 PAGES = (
     ('數據總覽', 'space_dashboard'),
     ('專案預算', 'account_balance_wallet'),
