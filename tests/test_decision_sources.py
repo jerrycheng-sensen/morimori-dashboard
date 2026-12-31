@@ -71,3 +71,21 @@ def test_no_previous_full_cohort_keeps_missing_and_records_actual_error():
     assert out['decision_source'] is None
     assert out['planning_decision']['status']=='missing'
     assert out['source_diagnostics'][0]['platform']=='google'
+
+
+def test_manual_workflow_refresh_bypasses_cache_but_schedule_does_not(monkeypatch):
+    import mori.festival_model as module
+    import mori.storage,mori.credentials,mori.vault
+    s=settings();store=Store();store.settings=lambda:(s,None)
+    monkeypatch.setattr(mori.storage,'GitHubStore',lambda *a:store)
+    monkeypatch.setattr(mori.credentials,'credentials_from_env',lambda:{})
+    monkeypatch.setattr(mori.vault,'resolve_credentials',lambda *a:{})
+    calls=[]
+    def refresh(*args,**kwargs):
+        calls.append(kwargs['force']);return {'fit':{'status':'estimated'}}
+    monkeypatch.setattr(module,'refresh_snapshot',refresh)
+    monkeypatch.setenv('GITHUB_EVENT_NAME','workflow_dispatch')
+    assert module.main()==0
+    monkeypatch.setenv('GITHUB_EVENT_NAME','schedule')
+    assert module.main()==0
+    assert calls==[True,False]
